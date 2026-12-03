@@ -1,0 +1,40 @@
+{
+  "identifier" : "3517E3AF",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "6C1A0F2E",
+      "localizations" : [{"description":"Permanent access to all BabyMeter Premium features.","displayName":"BabyMeter Lifetime","locale":"en_US"}],
+      "productID" : "lifetime",
+      "referenceName" : "BabyMeter Lifetime Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_locale" : "en_US" },
+  "subscriptionGroups" : [
+    {
+      "id" : "BABYMETER_PREMIUM_GROUP",
+      "localizations" : [{"locale":"en_US","name":"BabyMeter Premium"}],
+      "name" : "BabyMeter Premium",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [], "codeOffers" : [], "displayPrice" : "2.99", "familyShareable" : false,
+          "groupNumber" : 1, "internalID" : "PREMIUM_MONTHLY_ID",
+          "introductoryOffer" : null,
+          "localizations" : [{"description":"Monthly access to BabyMeter Premium.","displayName":"Premium Monthly","locale":"en_US"}],
+          "productID" : "premium_monthly", "recurringSubscriptionPeriod" : "P1M", "referenceName" : "Premium Monthly", "subscriptionGroupID" : "BABYMETER_PREMIUM_GROUP", "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [], "codeOffers" : [], "displayPrice" : "19.99", "familyShareable" : false,
+          "groupNumber" : 1, "internalID" : "PREMIUM_ANNUAL_ID",
+          "introductoryOffer" : null,
+          "localizations" : [{"description":"Annual access to BabyMeter Premium.","displayName":"Premium Annual","locale":"en_US"}],
+          "productID" : "premium_annual", "recurringSubscriptionPeriod" : "P1Y", "referenceName" : "Premium Annual", "subscriptionGroupID" : "BABYMETER_PREMIUM_GROUP", "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}
