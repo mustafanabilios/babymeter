@@ -4,7 +4,7 @@ import SQLite3
 import UIKit
 
 enum AppConfig {
-    static let cloudContainerID = "iCloud.com.superapp.babymeter"
+    static let cloudContainerID = "iCloud.com.superapp.babymeterbabygrowthandmilestonbf0d3"
     static let revenueCatKey = "appl_MNQIhuASrIkDPSfvuBUoZYlSmOV"
     static let entitlementID = "premium"
     static let privacyURL = URL(string: "https://babymeter.superapp.now/privacy")!

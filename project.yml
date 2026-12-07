@@ -56,7 +56,7 @@ targets:
         com.apple.security.application-groups:
           - group.com.superapp.babymeterbabygrowthandmilestonbf0d3
         com.apple.developer.icloud-container-identifiers:
-          - iCloud.com.superapp.babymeter
+          - iCloud.com.superapp.babymeterbabygrowthandmilestonbf0d3
         com.apple.developer.icloud-services:
           - CloudKit
         com.apple.developer.applesignin:

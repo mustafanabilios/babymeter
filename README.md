@@ -104,7 +104,7 @@ jobs:
 ## One-time setup before shipping 2.0
 
 1. **App ID capabilities** (developer.apple.com → Identifiers → the BabyMeter App ID): enable
-   **iCloud** (CloudKit) with container `iCloud.com.superapp.babymeter`, **Sign in with Apple**,
+   **iCloud** (CloudKit) with container `iCloud.com.superapp.babymeterbabygrowthandmilestonbf0d3`, **Sign in with Apple**,
    **Push Notifications** and keep **App Groups**. Automatic signing usually does this for you; check it once.
 2. **CloudKit schema → Production.** Sync and partner sharing only work in TestFlight/App Store
    after the schema exists in Production. Either run any Debug build once on a device (the app calls

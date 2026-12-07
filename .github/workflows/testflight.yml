@@ -1,17 +1,29 @@
 name: TestFlight
 
-# Uploads every push to redesign-v2 to TestFlight (or run it by hand from the Actions tab).
-# Repository secrets needed: TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and the .p8 key as ASC_KEY_P8 (pasted as text) or ASC_KEY_P8_BASE64
+# Builds redesign-v2 and uploads it to TestFlight (internal testing only; nothing is submitted for review).
+# Signing: manual, Apple Distribution certificate + App Store provisioning profiles from repo secrets.
+# Upload: altool with the App Store Connect API key.
+# Secrets: DIST_P12_B64, P12_PASSWORD, PROFILE_B64, PROFILE_WIDGET_B64, ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY
 on:
   workflow_dispatch:
   push:
     branches: [redesign-v2]
     paths-ignore: ['README.md', 'website/**', 'cloudkit/**']
 
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   upload:
     runs-on: macos-latest
     timeout-minutes: 60
+    env:
+      TEAM_ID: 6725Y7P8X6
+      APP_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3
+      WIDGET_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3.widget
+      APP_PROFILE: BabyMeter_gha
+      WIDGET_PROFILE: BabyMeterWidget_gha
     steps:
       - uses: actions/checkout@v4
 
@@ -25,86 +37,126 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Check secrets
-        env:
-          TEAM_ID: ${{ secrets.TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          missing=""
-          for name in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do
-            [ -z "${!name}" ] && missing="$missing $name"
-          done
-          [ -z "$ASC_KEY_P8$ASC_KEY_P8_BASE64" ] && missing="$missing ASC_KEY_P8"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing repository secrets:$missing (Settings > Secrets and variables > Actions)"
-            exit 1
-          fi
+      - name: Build number
+        run: echo "BUILD_NUMBER=$((100 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
 
-      - name: Install App Store Connect API key
+      - name: Import signing certificate and profiles
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DIST_P12_B64: ${{ secrets.DIST_P12_B64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          PROFILE_B64: ${{ secrets.PROFILE_B64 }}
+          PROFILE_WIDGET_B64: ${{ secrets.PROFILE_WIDGET_B64 }}
         run: |
-          mkdir -p "$HOME/private_keys"
-          if [ -n "$ASC_KEY_P8" ]; then
-            printf '%s\n' "$ASC_KEY_P8" > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          else
-            echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          fi
+          KC="$RUNNER_TEMP/bm.keychain-db"; KCP=$(uuidgen)
+          echo "$DIST_P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KCP" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCP" "$KC"
+          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCP" "$KC"
+          security list-keychains -d user -s "$KC" login.keychain-db
+          security find-identity -v -p codesigning "$KC"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          install_profile() {
+            echo "$1" | base64 --decode > "$2"
+            UUID=$(security cms -D -i "$2" | plutil -extract UUID raw -o - -)
+            NAME=$(security cms -D -i "$2" | plutil -extract Name raw -o - -)
+            cp "$2" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+            cp "$2" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
+            echo "installed $NAME $UUID"
+          }
+          install_profile "$PROFILE_B64" "$RUNNER_TEMP/app.mobileprovision"
+          install_profile "$PROFILE_WIDGET_B64" "$RUNNER_TEMP/widget.mobileprovision"
+
+      - name: Set manual signing (CI only)
+        run: |
+          # App Store builds use the production push environment.
+          sed -i '' 's#<string>development</string>#<string>production</string>#' BabyMeter/BabyMeter.entitlements
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path("BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj/project.pbxproj"); t=p.read_text()
+          team=os.environ["TEAM_ID"]
+          spec={os.environ["APP_BUNDLE"]+";":os.environ["APP_PROFILE"], os.environ["WIDGET_BUNDLE"]+";":os.environ["WIDGET_PROFILE"]}
+          out=[];i=0;n=0
+          while True:
+              a=t.find("buildSettings = {",i)
+              if a<0: out.append(t[i:]); break
+              b=t.find("};",a); blk=t[a:b]; prof=None
+              for bid,pr in spec.items():
+                  if "PRODUCT_BUNDLE_IDENTIFIER = "+bid in blk: prof=pr
+              if prof:
+                  lines=[l for l in blk.split("\n") if not any(k in l for k in ("CODE_SIGN_STYLE","CODE_SIGN_IDENTITY","DEVELOPMENT_TEAM","PROVISIONING_PROFILE_SPECIFIER"))]
+                  blk="\n".join(lines).replace("buildSettings = {","buildSettings = {\n\t\t\t\tCODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = \"Apple Distribution\";\n\t\t\t\tDEVELOPMENT_TEAM = %s;\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = %s;"%(team,prof),1)
+                  n+=1
+              out.append(t[i:a]); out.append(blk); i=b
+          p.write_text("".join(out)); print("signing patched in",n,"configs")
+          assert n>=4, "expected Debug+Release for app and widget"
+          PY
 
       - name: Archive
-        env:
-          TEAM_ID: ${{ secrets.TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -o pipefail
-          BUILD_NUMBER=$((100 + ${{ github.run_number }}))
           xcodebuild archive \
             -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj \
             -scheme BabyMeterBabyGrowthAndMilestoneTracker \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath build/BabyMeter.xcarchive \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            -archivePath "$RUNNER_TEMP/BabyMeter.xcarchive" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            | xcbeautify --renderer github-actions
+            | tee "$RUNNER_TEMP/archive.log" | xcbeautify --renderer github-actions
+          test -d "$RUNNER_TEMP/BabyMeter.xcarchive"
 
-      - name: Upload to App Store Connect
-        env:
-          TEAM_ID: ${{ secrets.TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      - name: Export IPA
         run: |
-          set -o pipefail
-          cat > ExportOptions.plist <<EOF
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
+          <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
             <key>teamID</key><string>${TEAM_ID}</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>${APP_BUNDLE}</key><string>${APP_PROFILE}</string>
+              <key>${WIDGET_BUNDLE}</key><string>${WIDGET_PROFILE}</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict>
-          </plist>
+          </dict></plist>
           EOF
-          xcodebuild -exportArchive \
-            -archivePath build/BabyMeter.xcarchive \
-            -exportOptionsPlist ExportOptions.plist \
-            -exportPath build/export \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            | xcbeautify --renderer github-actions
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/BabyMeter.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" | tee "$RUNNER_TEMP/export.log" | tail -30
+          ls "$RUNNER_TEMP/export"
+
+      - name: Upload to TestFlight (no review submission)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.private_keys
+          python3 - <<'PY'
+          import os,re,pathlib
+          s=os.environ["ASC_PRIVATE_KEY"].replace("\r\n","\n").replace("\\n","\n").strip()
+          m=re.search(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----(.*)-----END \1-----", s, re.S)
+          if not m: raise SystemExit("ASC_PRIVATE_KEY is not a PEM private key")
+          body=re.sub(r"\s+","",m.group(2)); lines=[body[i:i+64] for i in range(0,len(body),64)]
+          path=pathlib.Path.home()/".private_keys"/("AuthKey_%s.p8"%os.environ["ASC_KEY_ID"])
+          path.write_text("-----BEGIN %s-----\n"%m.group(1)+"\n".join(lines)+"\n-----END %s-----\n"%m.group(1))
+          PY
+          xcrun altool --upload-app -f "$RUNNER_TEMP"/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP"/upload.log
+          rm -f ~/.private_keys/AuthKey_${ASC_KEY_ID}.p8
+          if grep -q "UPLOAD FAILED" "$RUNNER_TEMP"/upload.log; then echo "altool upload failed"; exit 1; fi
+          echo "Uploaded build $BUILD_NUMBER"
+
+      - name: Keep logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+            ${{ runner.temp }}/upload.log
