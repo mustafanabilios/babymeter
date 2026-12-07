@@ -1,3 +1,5 @@
+import Foundation
+
 // Generated from the WHO Child Growth Standards (LMS parameters, months 0–36).
 // Source tables: WHO Multicentre Growth Reference Study, distributed via pygrowup.
 enum WHOTables {
