@@ -2,23 +2,26 @@ name: BabyMeterBabyGrowthAndMilestoneTracker
 options:
   bundleIdPrefix: com.superapp
   developmentLanguage: en
+  deploymentTarget:
+    iOS: "18.0"
 
 settings:
   base:
     PRODUCT_NAME: BabyMeterBabyGrowthAndMilestoneTracker
-    SWIFT_VERSION: 6.0
-    MARKETING_VERSION: 1.0.3
-    CURRENT_PROJECT_VERSION: "18"
+    # Swift 5 language mode on the Swift 6 compiler: modern APIs, no strict-concurrency build breaks.
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: 2.0.0
+    CURRENT_PROJECT_VERSION: "100"
     SUPPORTED_PLATFORMS: iphoneos iphonesimulator
-    TARGETED_DEVICE_FAMILY: '1,2'
+    # iPad must stay supported: the App Store rejects updates that drop a device family.
+    TARGETED_DEVICE_FAMILY: "1,2"
     SUPPORTS_MACCATALYST: NO
     ALWAYS_SEARCH_USER_PATHS: NO
-    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    LOCALIZATION_PREFERS_STRING_CATALOGS: NO
   configs:
     Release:
-      SWIFT_OPTIMIZATION_LEVEL: '-O'
-      SWIFT_COMPILATION_MODE: incremental
-      SWIFT_ENABLE_BATCH_MODE: YES
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
       ENABLE_NS_ASSERTIONS: NO
 
 packages:
@@ -30,49 +33,63 @@ targets:
   BabyMeterBabyGrowthAndMilestoneTracker:
     type: application
     platform: iOS
-    deploymentTarget: '17.0'
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.superapp.babymeterbabygrowthandmilestonbf0d3
-        CODE_SIGN_ENTITLEMENTS: BabyMeterBabyGrowthAndMilestoneTracker/BabyMeter.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
       configs:
         Debug:
           ENABLE_TESTABILITY: YES
     sources:
-      - path: BabyMeterBabyGrowthAndMilestoneTracker
+      - path: BabyMeter
+      - path: Shared
     dependencies:
       - package: RevenueCat
         product: RevenueCat
       - target: BabyMeterWidget
         embed: true
+    entitlements:
+      path: BabyMeter/BabyMeter.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.superapp.babymeterbabygrowthandmilestonbf0d3
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.superapp.babymeter
+        com.apple.developer.icloud-services:
+          - CloudKit
+        com.apple.developer.applesignin:
+          - Default
+        aps-environment: development
     info:
-      path: BabyMeterBabyGrowthAndMilestoneTracker/Info.plist
+      path: BabyMeter/Info.plist
       properties:
         CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
         CFBundleDisplayName: BabyMeter
-        CFBundleExecutable: $(EXECUTABLE_NAME)
-        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
-        CFBundleInfoDictionaryVersion: 6.0
-        CFBundleName: $(PRODUCT_NAME)
-        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleLocalizations: [en, ar]
+        CFBundleAllowMixedLocalizations: true
+        CFBundleIconName: AppIcon
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleIconName: AppIcon
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        CKSharingSupported: true
         CFBundleURLTypes:
           - CFBundleURLName: com.superapp.babymeter
-            CFBundleURLSchemes: [ babymeter ]
+            CFBundleURLSchemes: [babymeter]
+        UIBackgroundModes: [remote-notification]
         UIApplicationSupportsIndirectInputEvents: true
-        UILaunchStoryboardName: LaunchScreen
-        UIRequiredDeviceCapabilities: [ arm64 ]
-        NSPhotoLibraryAddUsageDescription: "BabyMeter saves the memories and Growth
-          Story cards you choose to export directly to your Photos."
-        NSPhotoLibraryUsageDescription: "Choose photos and videos to add privately to your baby’s moments."
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIRequiredDeviceCapabilities: [arm64]
+        NSPhotoLibraryAddUsageDescription: "BabyMeter saves the month cards you choose to keep to your Photos."
+        NSPhotoLibraryUsageDescription: "Choose photos of your baby to keep with their firsts and memories."
+        NSCameraUsageDescription: "Take a photo of your baby for their firsts and memories."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
@@ -82,33 +99,39 @@ targets:
   BabyMeterWidget:
     type: app-extension
     platform: iOS
-    deploymentTarget: '17.0'
     settings:
       base:
         PRODUCT_NAME: BabyMeterWidget
         PRODUCT_BUNDLE_IDENTIFIER: com.superapp.babymeterbabygrowthandmilestonbf0d3.widget
-        CODE_SIGN_ENTITLEMENTS: BabyMeterWidget/BabyMeterWidget.entitlements
         SKIP_INSTALL: YES
-        GENERATE_INFOPLIST_FILE: NO
-        INFOPLIST_FILE: BabyMeterWidget/Info.plist
         APPLICATION_EXTENSION_API_ONLY: YES
-        ASSETCATALOG_COMPILER_APPICON_NAME: ''
+        CODE_SIGN_STYLE: Automatic
     sources:
       - path: BabyMeterWidget
-        excludes:
-          - Info.plist
+      - path: Shared
+    entitlements:
+      path: BabyMeterWidget/BabyMeterWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.superapp.babymeterbabygrowthandmilestonbf0d3
+    info:
+      path: BabyMeterWidget/Info.plist
+      properties:
+        CFBundleDisplayName: BabyMeter
+        CFBundleLocalizations: [en, ar]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
-  BabyMeterBabyGrowthAndMilestoneTrackerTests:
+  BabyMeterTests:
     type: bundle.unit-test
     platform: iOS
-    hostApplication: BabyMeterBabyGrowthAndMilestoneTracker
-    deploymentTarget: '17.0'
     settings:
       base:
-        PRODUCT_NAME: $(TARGET_NAME)
         GENERATE_INFOPLIST_FILE: YES
     sources:
-      - path: BabyMeterBabyGrowthAndMilestoneTrackerTests
+      - path: BabyMeterTests
     dependencies:
       - target: BabyMeterBabyGrowthAndMilestoneTracker
 
@@ -117,12 +140,12 @@ schemes:
     build:
       targets:
         BabyMeterBabyGrowthAndMilestoneTracker: all
-        BabyMeterBabyGrowthAndMilestoneTrackerTests: [ test ]
+        BabyMeterTests: [test]
     run:
       config: Debug
       storeKitConfiguration: Products.storekit
     test:
       targets:
-        - BabyMeterBabyGrowthAndMilestoneTrackerTests
+        - BabyMeterTests
     archive:
       config: Release

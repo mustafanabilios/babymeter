@@ -1,207 +1,295 @@
-import SwiftUI
 import WidgetKit
+import SwiftUI
+import UIKit
 
-private struct Snapshot: Codable {
-    let babyName: String
-    let dateOfBirth: Date
-    let themeHex: [String]
-    let activityTitle: String
-    let activityID: String
-    let upcomingMilestone: String?
-    let storyCount: Int
-    let showPhoto: Bool
-    let showActivity: Bool
-    let showMilestone: Bool
-    let showCheckIn: Bool
-    let hidePersonalDetails: Bool
-    let generatedAt: Date
-}
+// MARK: - Timeline
 
-private struct Entry: TimelineEntry {
+struct BabyEntry: TimelineEntry {
     let date: Date
-    let snapshot: Snapshot?
-}
+    let snapshot: WidgetSnapshot?
+    let photoIndex: Int
 
-private struct Provider: TimelineProvider {
-    private let suite = "group.com.superapp.babymeterbabygrowthandmilestonbf0d3"
-    private let key = "active-baby-widget-v2.json"
-    private let fileName = "active-baby-widget-v2.json"
-
-    func placeholder(in context: Context) -> Entry {
-        Entry(date: .now, snapshot: sample)
+    var age: BabyAge? {
+        snapshot.map { BabyAge(birthDate: $0.birthDate, gestationalWeeks: $0.gestationalWeeks, now: date) }
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(context.isPreview ? Entry(date: .now, snapshot: sample) : load())
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        let nextDay = Calendar.current.date(
-            byAdding: .day,
-            value: 1,
-            to: Calendar.current.startOfDay(for: .now)
-        ) ?? .now.addingTimeInterval(86_400)
-        completion(Timeline(entries: [load()], policy: .after(nextDay)))
-    }
-
-    private func load() -> Entry {
-        let fileData = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: suite
-        ).flatMap { try? Data(contentsOf: $0.appendingPathComponent(fileName)) }
-        let defaultsData = UserDefaults(suiteName: suite)?.data(forKey: key)
-        let snapshot = [fileData, defaultsData]
-            .compactMap { $0 }
-            .lazy
-            .compactMap { try? JSONDecoder().decode(Snapshot.self, from: $0) }
-            .first
-        return Entry(date: .now, snapshot: snapshot)
-    }
-
-    private var sample: Snapshot {
-        Snapshot(
-            babyName: "Little one",
-            dateOfBirth: .now.addingTimeInterval(-15_552_000),
-            themeHex: ["3F8F5C", "EEF6D2"],
-            activityTitle: "Share a quiet moment together",
-            activityID: "",
-            upcomingMilestone: "Reaches for objects",
-            storyCount: 6,
-            showPhoto: true,
-            showActivity: true,
-            showMilestone: true,
-            showCheckIn: true,
-            hidePersonalDetails: false,
-            generatedAt: .now
-        )
+    var photo: UIImage? {
+        guard let url = snapshot?.photoURL(at: photoIndex) else { return nil }
+        return UIImage(contentsOfFile: url.path)
     }
 }
 
-private extension Color {
-    init(hex: String) {
-        var value: UInt64 = 0
-        Scanner(string: hex).scanHexInt64(&value)
-        self.init(
-            red: Double((value >> 16) & 255) / 255,
-            green: Double((value >> 8) & 255) / 255,
-            blue: Double(value & 255) / 255
-        )
+struct BabyProvider: TimelineProvider {
+    private func load() -> WidgetSnapshot? {
+        let snapshot = WidgetSnapshot.load()
+        if let language = snapshot?.language { L10n.code = language }
+        return snapshot
+    }
+
+    func placeholder(in context: Context) -> BabyEntry {
+        BabyEntry(date: .now, snapshot: .sample, photoIndex: 0)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (BabyEntry) -> Void) {
+        completion(BabyEntry(date: .now, snapshot: load() ?? .sample, photoIndex: 0))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<BabyEntry>) -> Void) {
+        let snapshot = load()
+        let now = Date.now
+        let calendar = Calendar.current
+        let photos = max(1, snapshot?.photoFiles.count ?? 1)
+        let dayIndex = calendar.ordinality(of: .day, in: .era, for: now) ?? 0
+
+        var dates: [Date] = (0..<8).map { now.addingTimeInterval(Double($0) * 3 * 3600) }
+        if let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) {
+            dates.append(midnight)
+        }
+        dates.sort()
+        let entries = dates.enumerated().map { i, date in
+            BabyEntry(date: date, snapshot: snapshot, photoIndex: (dayIndex + i) % photos)
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 }
 
-private struct BabyWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: Entry
+// MARK: - Widget
 
-    var body: some View {
-        Group {
-            if let snapshot = entry.snapshot {
-                content(snapshot)
-            } else {
-                emptyContent
-            }
+struct BabyPhotoWidget: Widget {
+    let kind = "BabyMeterPhoto"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: BabyProvider()) { entry in
+            BabyWidgetView(entry: entry)
+                .widgetURL(URL(string: "babymeter://today"))
         }
-        .widgetURL(URL(string: "babymeter://today"))
-    }
-
-    private func content(_ snapshot: Snapshot) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header(snapshot)
-            if family == .systemMedium {
-                suggestion(snapshot)
-            }
-            Spacer(minLength: 2)
-            footer(snapshot)
-        }
-        .containerBackground(background(snapshot), for: .widget)
-    }
-
-    private func header(_ snapshot: Snapshot) -> some View {
-        HStack(spacing: 8) {
-            if snapshot.showPhoto && !snapshot.hidePersonalDetails {
-                Text(String(snapshot.babyName.prefix(1)).uppercased())
-                    .font(.headline)
-                    .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.72), in: Circle())
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(snapshot.hidePersonalDetails ? "Your baby" : snapshot.babyName)
-                    .font(.headline)
-                    .lineLimit(1)
-                if !snapshot.hidePersonalDetails {
-                    Text(age(snapshot.dateOfBirth))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func suggestion(_ snapshot: Snapshot) -> some View {
-        if snapshot.showActivity {
-            Label(snapshot.activityTitle, systemImage: "figure.2.and.child.holdinghands")
-                .font(.subheadline)
-                .lineLimit(2)
-        } else if snapshot.showMilestone, let milestone = snapshot.upcomingMilestone {
-            Label(milestone, systemImage: "leaf.fill")
-                .font(.subheadline)
-                .lineLimit(2)
-        } else {
-            Text("Small moments, growing into a story.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func footer(_ snapshot: Snapshot) -> some View {
-        HStack {
-            Label("\(snapshot.storyCount) moments", systemImage: "sparkles.rectangle.stack")
-                .font(.caption2)
-                .lineLimit(1)
-            Spacer()
-            if snapshot.showCheckIn {
-                Image(systemName: "plus.circle.fill")
-                    .accessibilityLabel("Add a moment")
-            }
-        }
-    }
-
-    private func background(_ snapshot: Snapshot) -> some ShapeStyle {
-        let colors = snapshot.themeHex.map(Color.init(hex:))
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    private var emptyContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "heart.text.square.fill")
-                .font(.title)
-                .foregroundStyle(.green)
-            Text("Open BabyMeter once")
-                .font(.headline)
-            Text("We’ll prepare today’s age, idea, and story for this widget.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .containerBackground(.background, for: .widget)
-    }
-
-    private func age(_ dateOfBirth: Date) -> String {
-        let components = Calendar.current.dateComponents([.month, .day], from: dateOfBirth, to: .now)
-        let months = max(0, components.month ?? 0)
-        return months > 0 ? "\(months) months old" : "\(max(0, components.day ?? 0)) days old"
+        .configurationDisplayName(tr("Baby photo & age", "صورة الطفل وعمره"))
+        .description(tr("Your baby's photo, age and what's new this week.", "صورة طفلك وعمره وما الجديد هذا الأسبوع."))
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .contentMarginsDisabled()
     }
 }
 
 @main
-struct BabyMeterWidget: Widget {
-    let kind = "BabyMeterWidget"
+struct BabyMeterWidgets: WidgetBundle {
+    var body: some Widget {
+        BabyPhotoWidget()
+    }
+}
 
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: Provider()) { entry in
-            BabyWidgetView(entry: entry)
+// MARK: - Views
+
+struct BabyWidgetView: View {
+    let entry: BabyEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if let snapshot = entry.snapshot, let age = entry.age {
+                switch family {
+                case .systemSmall: SmallView(entry: entry, snapshot: snapshot, age: age)
+                case .systemMedium: MediumView(entry: entry, snapshot: snapshot, age: age)
+                case .systemLarge: LargeView(entry: entry, snapshot: snapshot, age: age)
+                case .accessoryCircular: CircularView(age: age)
+                case .accessoryRectangular: RectangularView(snapshot: snapshot, age: age)
+                case .accessoryInline: Text("\(snapshot.babyName) · \(age.text)")
+                default: SmallView(entry: entry, snapshot: snapshot, age: age)
+                }
+            } else {
+                EmptyStateView()
+            }
         }
-        .configurationDisplayName("BabyMeter Today")
-        .description("Your baby’s age, one gentle idea, and growing story.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .environment(\.layoutDirection, L10n.isArabic ? .rightToLeft : .leftToRight)
+    }
+}
+
+private struct PhotoBackground: View {
+    let image: UIImage?
+    let name: String
+
+    var body: some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFill()
+        } else {
+            ZStack {
+                LinearGradient(colors: [Palette.claySoft, Palette.butterSoft], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Text(String(name.prefix(1)).uppercased())
+                    .font(.system(size: 64, weight: .semibold, design: .serif))
+                    .foregroundStyle(Palette.clay.opacity(0.5))
+            }
+        }
+    }
+}
+
+private struct AgeLine: View {
+    let age: BabyAge
+    var size: CGFloat = 22
+
+    var body: some View {
+        let h = age.headline
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(h.value).font(.system(size: size, weight: .semibold, design: .serif))
+            Text(h.unit).font(.system(size: size * 0.62, weight: .semibold))
+        }
+    }
+}
+
+private struct SmallView: View {
+    let entry: BabyEntry
+    let snapshot: WidgetSnapshot
+    let age: BabyAge
+
+    var body: some View {
+        let image = entry.photo
+        ZStack(alignment: .bottomLeading) {
+            if image != nil {
+                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(snapshot.babyName)
+                    .font(.system(size: 17, weight: .semibold, design: .serif))
+                    .lineLimit(1)
+                AgeLine(age: age, size: 24)
+                if let detail = age.headline.detail {
+                    Text(detail).font(.caption2.weight(.medium)).opacity(0.85)
+                }
+            }
+            .foregroundStyle(image != nil ? Color.white : Palette.ink)
+            .padding(14)
+        }
+        .containerBackground(for: .widget) { PhotoBackground(image: image, name: snapshot.babyName) }
+    }
+}
+
+private struct MediumView: View {
+    let entry: BabyEntry
+    let snapshot: WidgetSnapshot
+    let age: BabyAge
+
+    var body: some View {
+        HStack(spacing: 14) {
+            PhotoBackground(image: entry.photo, name: snapshot.babyName)
+                .frame(width: 132, height: 132)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(snapshot.babyName)
+                    .font(.system(size: 20, weight: .semibold, design: .serif))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Text(age.text)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Palette.clay)
+                    .lineLimit(2)
+                Spacer(minLength: 4)
+                Text(tr("This week", "هذا الأسبوع").uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Palette.inkFaint)
+                Text(snapshot.headline)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .containerBackground(for: .widget) { Palette.linen }
+    }
+}
+
+private struct LargeView: View {
+    let entry: BabyEntry
+    let snapshot: WidgetSnapshot
+    let age: BabyAge
+
+    var body: some View {
+        let next = age.nextMonthBirthday
+        VStack(alignment: .leading, spacing: 10) {
+            PhotoBackground(image: entry.photo, name: snapshot.babyName)
+                .frame(maxWidth: .infinity)
+                .frame(height: 190)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            HStack(alignment: .firstTextBaseline) {
+                Text(snapshot.babyName)
+                    .font(.system(size: 24, weight: .semibold, design: .serif))
+                    .lineLimit(1)
+                Spacer()
+                Text(tr("Day \(age.days + 1)", "اليوم \(age.days + 1)"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Palette.inkSoft)
+            }
+            .foregroundStyle(Palette.ink)
+            Text(age.text)
+                .font(.headline)
+                .foregroundStyle(Palette.clay)
+            Text(snapshot.headline)
+                .font(.subheadline)
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+            HStack {
+                Label(tr("\(Count.months(next.months)) in \(Count.days(next.daysLeft))", "\(Count.months(next.months)) بعد \(Count.days(next.daysLeft))"), systemImage: "calendar")
+                Spacer()
+                if snapshot.firstsCount > 0 {
+                    Label(tr("\(snapshot.firstsCount) firsts", "\(snapshot.firstsCount) من الأوائل"), systemImage: "sparkles")
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Palette.inkSoft)
+        }
+        .padding(14)
+        .containerBackground(for: .widget) { Palette.linen }
+    }
+}
+
+private struct CircularView: View {
+    let age: BabyAge
+
+    var body: some View {
+        let md = age.monthsAndDays
+        let fraction = min(1, Double(md.days) / 30.0)
+        Gauge(value: fraction) {
+            Text("")
+        } currentValueLabel: {
+            VStack(spacing: -2) {
+                Text(age.days < 91 ? "\(age.weeks)" : "\(md.months)")
+                    .font(.system(size: 18, weight: .semibold, design: .serif))
+                Text(age.days < 91 ? tr("wk", "أسب") : tr("mo", "شهر"))
+                    .font(.system(size: 9, weight: .semibold))
+            }
+        }
+        .gaugeStyle(.accessoryCircularCapacity)
+        .containerBackground(for: .widget) { AccessoryWidgetBackground() }
+    }
+}
+
+private struct RectangularView: View {
+    let snapshot: WidgetSnapshot
+    let age: BabyAge
+
+    var body: some View {
+        let next = age.nextMonthBirthday
+        VStack(alignment: .leading, spacing: 1) {
+            Text(snapshot.babyName).font(.headline).widgetAccentable()
+            Text(age.text).font(.caption)
+            Text(tr("\(Count.months(next.months)) in \(Count.days(next.daysLeft))", "\(Count.months(next.months)) بعد \(Count.days(next.daysLeft))"))
+                .font(.caption2)
+                .opacity(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .containerBackground(for: .widget) { Color.clear }
+    }
+}
+
+private struct EmptyStateView: View {
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "heart.fill").foregroundStyle(Palette.clay)
+            Text(tr("Open BabyMeter to add your baby", "افتح بيبي ميتر لإضافة طفلك"))
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Palette.ink)
+        }
+        .padding()
+        .containerBackground(for: .widget) { Palette.linen }
     }
 }

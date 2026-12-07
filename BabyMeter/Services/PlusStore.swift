@@ -1,0 +1,190 @@
+import Foundation
+import Observation
+import RevenueCat
+import UIKit
+
+enum PlanKind: String, CaseIterable, Identifiable {
+    case annual, monthly, lifetime
+    var id: String { rawValue }
+
+    var productID: String {
+        switch self {
+        case .annual: "premium_annual"
+        case .monthly: "premium_monthly"
+        case .lifetime: "lifetime"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .annual: tr("Yearly", "سنوي")
+        case .monthly: tr("Monthly", "شهري")
+        case .lifetime: tr("Lifetime", "مدى الحياة")
+        }
+    }
+}
+
+/// RevenueCat-backed purchases. Existing product IDs and the "premium" entitlement are kept,
+/// so everyone who already bought BabyMeter keeps their access.
+@MainActor
+@Observable
+final class PlusStore: NSObject, PurchasesDelegate {
+    static let shared = PlusStore()
+
+    private(set) var isPremium = UserDefaults.standard.bool(forKey: "cachedPremium")
+    private(set) var packages: [PlanKind: Package] = [:]
+    private(set) var trialEligible: [PlanKind: Bool] = [:]
+    private(set) var isTrialActive = false
+    private(set) var activeProductID: String?
+    private(set) var expirationDate: Date?
+    private(set) var isLoading = false
+    private(set) var isPurchasing = false
+    var errorMessage: String?
+
+    private var started = false
+
+    func start() async {
+        if !started {
+            started = true
+            Purchases.shared.delegate = self
+        }
+        await refresh()
+        await loadOfferings()
+    }
+
+    func refresh() async {
+        guard let info = try? await Purchases.shared.customerInfo() else { return }
+        apply(info)
+    }
+
+    func loadOfferings() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            guard let offering = try await Purchases.shared.offerings().current else { return }
+            var found: [PlanKind: Package] = [:]
+            for package in offering.availablePackages {
+                let id = package.storeProduct.productIdentifier
+                switch package.packageType {
+                case .annual: found[.annual] = package
+                case .monthly: found[.monthly] = package
+                case .lifetime: found[.lifetime] = package
+                default:
+                    if let plan = PlanKind.allCases.first(where: { $0.productID == id }) { found[plan] = package }
+                }
+            }
+            packages = found
+            let ids = [PlanKind.annual, .monthly].compactMap { found[$0]?.storeProduct.productIdentifier }
+            if !ids.isEmpty {
+                let result = await Purchases.shared.checkTrialOrIntroDiscountEligibility(productIdentifiers: ids)
+                for plan in [PlanKind.annual, .monthly] {
+                    guard let id = found[plan]?.storeProduct.productIdentifier,
+                          let product = found[plan]?.storeProduct else { continue }
+                    trialEligible[plan] = result[id]?.status == .eligible && product.introductoryDiscount != nil
+                }
+            }
+        } catch {
+            errorMessage = tr("The App Store isn't reachable right now. Please try again in a moment.",
+                              "متجر التطبيقات غير متاح الآن. حاول مرة أخرى بعد قليل.")
+        }
+    }
+
+    func purchase(_ plan: PlanKind) async -> Bool {
+        guard let package = packages[plan] else {
+            errorMessage = tr("This plan isn't available right now.", "هذه الخطة غير متاحة الآن.")
+            return false
+        }
+        isPurchasing = true
+        errorMessage = nil
+        defer { isPurchasing = false }
+        do {
+            let result = try await Purchases.shared.purchase(package: package)
+            if result.userCancelled { return false }
+            apply(result.customerInfo)
+            if isTrialActive, let end = expirationDate {
+                await Reminders.scheduleTrialReminder(trialEnds: end)
+            }
+            return isPremium
+        } catch {
+            errorMessage = tr("The purchase didn't go through. Nothing was charged.", "لم تكتمل عملية الشراء. لم يتم خصم أي مبلغ.")
+            return false
+        }
+    }
+
+    func restore() async -> Bool {
+        isPurchasing = true
+        defer { isPurchasing = false }
+        do {
+            apply(try await Purchases.shared.restorePurchases())
+            if !isPremium { errorMessage = tr("No previous purchase was found for this Apple ID.", "لم يتم العثور على مشتريات سابقة لهذا الحساب.") }
+            return isPremium
+        } catch {
+            errorMessage = tr("Restore failed. Please try again.", "فشلت الاستعادة. حاول مرة أخرى.")
+            return false
+        }
+    }
+
+    nonisolated func purchases(_ purchases: Purchases, receivedUpdated customerInfo: CustomerInfo) {
+        Task { @MainActor in self.apply(customerInfo) }
+    }
+
+    private func apply(_ info: CustomerInfo) {
+        let entitlement = info.entitlements[AppConfig.entitlementID]
+        isPremium = entitlement?.isActive == true
+        UserDefaults.standard.set(isPremium, forKey: "cachedPremium")
+        activeProductID = isPremium ? entitlement?.productIdentifier : nil
+        expirationDate = entitlement?.expirationDate
+        isTrialActive = isPremium && entitlement?.periodType == .trial
+    }
+
+    // MARK: Display helpers
+
+    func price(_ plan: PlanKind) -> String? { packages[plan]?.storeProduct.localizedPriceString }
+
+    /// "3.33 / month" for the yearly plan.
+    var annualPerMonth: String? {
+        guard let product = packages[.annual]?.storeProduct else { return nil }
+        let monthly = (product.price as NSDecimalNumber).doubleValue / 12
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.locale = product.priceFormatter?.locale ?? .current
+        return formatter.string(from: NSNumber(value: monthly))
+    }
+
+    /// Percentage saved by paying yearly instead of monthly.
+    var annualSavings: Int? {
+        guard let annual = packages[.annual]?.storeProduct.price,
+              let monthly = packages[.monthly]?.storeProduct.price else { return nil }
+        let a = (annual as NSDecimalNumber).doubleValue, m = (monthly as NSDecimalNumber).doubleValue * 12
+        guard m > 0, a < m else { return nil }
+        return Int(((1 - a / m) * 100).rounded())
+    }
+
+    func trialDays(_ plan: PlanKind) -> Int? {
+        guard trialEligible[plan] == true,
+              let discount = packages[plan]?.storeProduct.introductoryDiscount,
+              discount.paymentMode == .freeTrial else { return nil }
+        let period = discount.subscriptionPeriod
+        switch period.unit {
+        case .day: return period.value
+        case .week: return period.value * 7
+        case .month: return period.value * 30
+        case .year: return period.value * 365
+        @unknown default: return nil
+        }
+    }
+
+    var planDescription: String {
+        guard isPremium else { return tr("Free", "مجاني") }
+        if activeProductID == PlanKind.lifetime.productID { return tr("Plus · Lifetime", "بلس · مدى الحياة") }
+        if isTrialActive { return tr("Plus · Free trial", "بلس · تجربة مجانية") }
+        if activeProductID == PlanKind.monthly.productID { return tr("Plus · Monthly", "بلس · شهري") }
+        return tr("Plus · Yearly", "بلس · سنوي")
+    }
+
+    func openManageSubscriptions() {
+        if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+            UIApplication.shared.open(url)
+        }
+    }
+}

@@ -1,0 +1,322 @@
+import CoreData
+import CloudKit
+import SQLite3
+import UIKit
+
+enum AppConfig {
+    static let cloudContainerID = "iCloud.com.superapp.babymeter"
+    static let revenueCatKey = "appl_MNQIhuASrIkDPSfvuBUoZYlSmOV"
+    static let entitlementID = "premium"
+    static let privacyURL = URL(string: "https://babymeter.superapp.now/privacy")!
+    static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    static let supportURL = URL(string: "https://babymeter.superapp.now/support")!
+    static let appStoreURL = URL(string: "https://apps.apple.com/app/id6804593309")!
+}
+
+/// Core Data + CloudKit. Two stores:
+/// • private — the family's own data, synced across the owner's devices;
+/// • shared  — babies another parent shared with this person.
+/// Sharing a Baby shares everything attached to it (firsts, moments, growth, milestones).
+final class Persistence {
+    static let shared = Persistence()
+
+    let container: NSPersistentCloudKitContainer
+    private(set) var privateStore: NSPersistentStore?
+    private(set) var sharedStore: NSPersistentStore?
+
+    var viewContext: NSManagedObjectContext { container.viewContext }
+    var ckContainer: CKContainer { CKContainer(identifier: AppConfig.cloudContainerID) }
+
+    init(inMemory: Bool = false) {
+        container = NSPersistentCloudKitContainer(name: "BabyMeter")
+
+        let base = NSPersistentContainer.defaultDirectoryURL()
+        let privateDescription = NSPersistentStoreDescription(url: base.appendingPathComponent("babymeter-private.sqlite"))
+        let sharedDescription = NSPersistentStoreDescription(url: base.appendingPathComponent("babymeter-shared.sqlite"))
+
+        for (description, scope) in [(privateDescription, CKDatabase.Scope.private), (sharedDescription, .shared)] {
+            description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
+            description.setOption(true as NSNumber, forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey)
+            if inMemory {
+                description.url = URL(fileURLWithPath: "/dev/null")
+            } else {
+                let options = NSPersistentCloudKitContainerOptions(containerIdentifier: AppConfig.cloudContainerID)
+                options.databaseScope = scope
+                description.cloudKitContainerOptions = options
+            }
+        }
+        if inMemory { sharedDescription.url = URL(fileURLWithPath: "/dev/null/shared") }
+
+        container.persistentStoreDescriptions = inMemory ? [privateDescription] : [privateDescription, sharedDescription]
+        container.loadPersistentStores { [weak self] description, error in
+            if let error { print("BabyMeter store failed to load: \(error)") }
+            guard let self, let url = description.url else { return }
+            let store = self.container.persistentStoreCoordinator.persistentStore(for: url)
+            if description.cloudKitContainerOptions?.databaseScope == .shared {
+                self.sharedStore = store
+            } else {
+                self.privateStore = store
+            }
+        }
+
+        container.viewContext.automaticallyMergesChangesFromParent = true
+        container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+        container.viewContext.transactionAuthor = "app"
+        try? container.viewContext.setQueryGenerationFrom(.current)
+
+        #if DEBUG
+        // Pushes the record types to CloudKit's Development environment once.
+        // Deploy them to Production from the CloudKit Console before shipping.
+        if !inMemory, !UserDefaults.standard.bool(forKey: "cloudSchemaInitialized") {
+            DispatchQueue.global(qos: .utility).async { [container] in
+                do {
+                    try container.initializeCloudKitSchema(options: [])
+                    UserDefaults.standard.set(true, forKey: "cloudSchemaInitialized")
+                } catch {
+                    print("CloudKit schema init skipped: \(error)")
+                }
+            }
+        }
+        #endif
+    }
+
+    // MARK: Writing
+
+    func save() {
+        let context = viewContext
+        guard context.hasChanges else { return }
+        do { try context.save() } catch {
+            print("Save failed: \(error)")
+            context.rollback()
+        }
+    }
+
+    func newBaby() -> Baby {
+        let baby = Baby(context: viewContext)
+        if let privateStore { viewContext.assign(baby, to: privateStore) }
+        baby.uuid = UUID()
+        baby.createdAt = .now
+        baby.gestationalWeeks = 40
+        return baby
+    }
+
+    /// Creates a child object in the same store as its baby (required for shared babies).
+    func make<T: NSManagedObject>(_ type: T.Type, for baby: Baby) -> T {
+        // Entity names match class names (Moment, FirstMoment, GrowthEntry, MilestoneCheck).
+        let object = NSEntityDescription.insertNewObject(forEntityName: String(describing: type), into: viewContext) as! T
+        if let store = baby.objectID.persistentStore {
+            viewContext.assign(object, to: store)
+        }
+        return object
+    }
+
+    func delete(_ object: NSManagedObject) {
+        viewContext.delete(object)
+        save()
+    }
+
+    // MARK: Sharing between parents
+
+    func existingShare(for baby: Baby) -> CKShare? {
+        guard let shares = try? container.fetchShares(matching: [baby.objectID]) else { return nil }
+        return shares[baby.objectID]
+    }
+
+    func isShared(_ baby: Baby) -> Bool {
+        if baby.objectID.persistentStore == sharedStore { return true }
+        return existingShare(for: baby) != nil
+    }
+
+    /// True when this device is a participant (the baby was shared *with* us).
+    func isParticipant(_ baby: Baby) -> Bool {
+        sharedStore != nil && baby.objectID.persistentStore == sharedStore
+    }
+
+    func canEdit(_ object: NSManagedObject) -> Bool {
+        container.canUpdateRecord(forManagedObjectWith: object.objectID)
+    }
+
+    func shareBaby(_ baby: Baby) async throws -> (CKShare, CKContainer) {
+        if let share = existingShare(for: baby) { return (share, ckContainer) }
+        let (_, share, ck) = try await container.share([baby], to: nil)
+        share[CKShare.SystemFieldKey.title] = baby.displayName as CKRecordValue
+        if let data = baby.photo.flatMap({ ImageTools.jpeg($0, maxSide: 300) }) {
+            share[CKShare.SystemFieldKey.thumbnailImageData] = data as CKRecordValue
+        }
+        return (share, ck)
+    }
+
+    func acceptShare(_ metadata: CKShare.Metadata) {
+        guard let sharedStore else { return }
+        container.acceptShareInvitations(from: [metadata], into: sharedStore) { _, error in
+            if let error { print("Accepting share failed: \(error)") }
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .babyMeterShareAccepted, object: nil)
+            }
+        }
+    }
+
+    func purgeStoppedShare(_ share: CKShare) {
+        guard let sharedStore else { return }
+        container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: sharedStore) { _, _ in }
+    }
+
+    // MARK: Previews / tests
+
+    static let preview: Persistence = {
+        let p = Persistence(inMemory: true)
+        let baby = p.newBaby()
+        baby.name = "Mia"
+        baby.sex = "girl"
+        baby.birthDate = Calendar.current.date(byAdding: .day, value: -108, to: .now)
+        p.save()
+        return p
+    }()
+}
+
+extension Notification.Name {
+    static let babyMeterShareAccepted = Notification.Name("babyMeterShareAccepted")
+}
+
+// MARK: - Images
+
+enum ImageTools {
+    /// Downscales and re-encodes a photo so it stays light in iCloud and widgets.
+    static func jpeg(_ data: Data, maxSide: CGFloat, quality: CGFloat = 0.82) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        return jpeg(image, maxSide: maxSide, quality: quality)
+    }
+
+    static func jpeg(_ image: UIImage, maxSide: CGFloat, quality: CGFloat = 0.82) -> Data? {
+        let size = image.size
+        let scale = min(1, maxSide / max(size.width, size.height, 1))
+        let target = CGSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let rendered = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        return rendered.jpegData(compressionQuality: quality)
+    }
+
+    private static let cache = NSCache<NSString, UIImage>()
+
+    /// Decoded, size-limited image for display, cached per object.
+    static func thumbnail(for data: Data?, key: String, maxSide: CGFloat = 900) -> UIImage? {
+        guard let data else { return nil }
+        let cacheKey = "\(key)-\(Int(maxSide))-\(data.count)" as NSString
+        if let hit = cache.object(forKey: cacheKey) { return hit }
+        guard let image = UIImage(data: data) else { return nil }
+        let size = CGSize(width: maxSide, height: maxSide * image.size.height / max(image.size.width, 1))
+        let thumb = image.preparingThumbnail(of: size) ?? image
+        cache.setObject(thumb, forKey: cacheKey)
+        return thumb
+    }
+}
+
+extension NSManagedObject {
+    var cacheKey: String { objectID.uriRepresentation().absoluteString }
+}
+
+// MARK: - Importing BabyMeter 1.x data
+
+/// Version 1 stored data with SwiftData in `default.store`. On first launch of 2.0 we
+/// read the babies (and their moments) straight from that SQLite file, so existing
+/// parents land on their baby instead of starting over.
+enum LegacyImporter {
+    private static let doneKey = "legacyImportV1Done"
+
+    @discardableResult
+    static func importIfNeeded(into persistence: Persistence) -> Bool {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: doneKey) else { return false }
+        defaults.set(true, forKey: doneKey)
+
+        let url = URL.applicationSupportDirectory.appendingPathComponent("default.store")
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else { return false }
+        defer { sqlite3_close(db) }
+
+        let babyColumns = columns(in: "ZBABY", db: db)
+        guard babyColumns.contains("ZNAME"), babyColumns.contains("ZDATEOFBIRTH") else { return false }
+
+        var select = "SELECT ZNAME, ZDATEOFBIRTH"
+        select += babyColumns.contains("ZSEX") ? ", ZSEX" : ", NULL"
+        select += babyColumns.contains("ZGESTATIONALAGEWEEKS") ? ", ZGESTATIONALAGEWEEKS" : ", NULL"
+        select += babyColumns.contains("ZAVATARIMAGEDATA") ? ", ZAVATARIMAGEDATA" : ", NULL"
+        select += babyColumns.contains("ZID") ? ", ZID" : ", NULL"
+        select += " FROM ZBABY"
+
+        var imported: [(baby: Baby, legacyID: Data?)] = []
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, select, -1, &statement, nil) == SQLITE_OK else { return false }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            let baby = persistence.newBaby()
+            baby.name = text(statement, 0)
+            baby.birthDate = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(statement, 1))
+            baby.sex = text(statement, 2) == "male" ? "boy" : "girl"
+            if sqlite3_column_type(statement, 3) != SQLITE_NULL {
+                let weeks = Int(sqlite3_column_int(statement, 3))
+                baby.gestationalWeeks = Int16(weeks > 20 && weeks < 45 ? weeks : 40)
+            }
+            if let avatar = blob(statement, 4) { baby.photo = ImageTools.jpeg(avatar, maxSide: 1600) }
+            imported.append((baby, blob(statement, 5)))
+        }
+        sqlite3_finalize(statement)
+        guard !imported.isEmpty else { return false }
+
+        let momentColumns = columns(in: "ZTIMELINEMOMENT", db: db)
+        if momentColumns.contains("ZBABYID"), momentColumns.contains("ZDATE") {
+            var sql = "SELECT ZBABYID, ZDATE"
+            sql += momentColumns.contains("ZTITLE") ? ", ZTITLE" : ", NULL"
+            sql += momentColumns.contains("ZTEXT") ? ", ZTEXT" : ", NULL"
+            sql += momentColumns.contains("ZLEGACYPHOTODATA") ? ", ZLEGACYPHOTODATA" : ", NULL"
+            sql += " FROM ZTIMELINEMOMENT"
+            if momentColumns.contains("ZISHIDDEN") { sql += " WHERE ZISHIDDEN = 0 OR ZISHIDDEN IS NULL" }
+            var rows: OpaquePointer?
+            if sqlite3_prepare_v2(db, sql, -1, &rows, nil) == SQLITE_OK {
+                while sqlite3_step(rows) == SQLITE_ROW {
+                    let babyID = blob(rows, 0)
+                    let owner = imported.first { $0.legacyID != nil && $0.legacyID == babyID }?.baby ?? imported[0].baby
+                    let moment = persistence.make(Moment.self, for: owner)
+                    moment.uuid = UUID()
+                    moment.baby = owner
+                    moment.date = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(rows, 1))
+                    moment.createdAt = .now
+                    let title = text(rows, 2) ?? ""
+                    let body = text(rows, 3) ?? ""
+                    moment.note = [title, body].filter { !$0.isEmpty }.joined(separator: "\n")
+                    if let photo = blob(rows, 4), !photo.isEmpty { moment.photo = ImageTools.jpeg(photo, maxSide: 1600) }
+                }
+            }
+            sqlite3_finalize(rows)
+        }
+
+        persistence.save()
+        return true
+    }
+
+    private static func columns(in table: String, db: OpaquePointer) -> Set<String> {
+        var result = Set<String>()
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "PRAGMA table_info(\(table))", -1, &statement, nil) == SQLITE_OK else { return result }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let name = text(statement, 1) { result.insert(name) }
+        }
+        sqlite3_finalize(statement)
+        return result
+    }
+
+    private static func text(_ statement: OpaquePointer?, _ index: Int32) -> String? {
+        guard let raw = sqlite3_column_text(statement, index) else { return nil }
+        return String(cString: raw)
+    }
+
+    private static func blob(_ statement: OpaquePointer?, _ index: Int32) -> Data? {
+        let count = Int(sqlite3_column_bytes(statement, index))
+        guard count > 0, let pointer = sqlite3_column_blob(statement, index) else { return nil }
+        return Data(bytes: pointer, count: count)
+    }
+}

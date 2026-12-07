@@ -1,0 +1,137 @@
+import CoreData
+import UIKit
+
+// Hand-written Core Data classes (codegen off) so every type is exactly what the UI needs.
+// All attributes are optional or defaulted and every relationship has an inverse:
+// that is what CloudKit mirroring and sharing require.
+
+@objc(Baby)
+public class Baby: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var name: String?
+    @NSManaged public var birthDate: Date?
+    @NSManaged public var sex: String?
+    @NSManaged public var gestationalWeeks: Int16
+    @NSManaged public var photo: Data?
+    @NSManaged public var createdAt: Date?
+    @NSManaged public var checks: NSSet?
+    @NSManaged public var firsts: NSSet?
+    @NSManaged public var moments: NSSet?
+    @NSManaged public var growth: NSSet?
+}
+
+@objc(MilestoneCheck)
+public class MilestoneCheck: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var milestoneID: String?
+    @NSManaged public var status: Int16
+    @NSManaged public var date: Date?
+    @NSManaged public var updatedBy: String?
+    @NSManaged public var baby: Baby?
+}
+
+@objc(FirstMoment)
+public class FirstMoment: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var kind: String?
+    @NSManaged public var customTitle: String?
+    @NSManaged public var date: Date?
+    @NSManaged public var note: String?
+    @NSManaged public var photo: Data?
+    @NSManaged public var createdBy: String?
+    @NSManaged public var createdAt: Date?
+    @NSManaged public var baby: Baby?
+}
+
+@objc(Moment)
+public class Moment: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var date: Date?
+    @NSManaged public var note: String?
+    @NSManaged public var photo: Data?
+    @NSManaged public var isFavorite: Bool
+    @NSManaged public var createdBy: String?
+    @NSManaged public var createdAt: Date?
+    @NSManaged public var baby: Baby?
+}
+
+@objc(GrowthEntry)
+public class GrowthEntry: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var date: Date?
+    @NSManaged public var weightKg: Double
+    @NSManaged public var lengthCm: Double
+    @NSManaged public var headCm: Double
+    @NSManaged public var createdBy: String?
+    @NSManaged public var baby: Baby?
+}
+
+// MARK: - Milestone answers
+
+enum MilestoneAnswer: Int16 {
+    case unanswered = 0
+    case yes = 1
+    case notYet = 2
+}
+
+// MARK: - Convenience
+
+extension Baby {
+    var displayName: String {
+        let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? tr("Baby", "طفلي") : trimmed
+    }
+
+    var isGirl: Bool { sex != "boy" }
+    var birth: Date { birthDate ?? createdAt ?? .now }
+    var weeksAtBirth: Int { gestationalWeeks > 0 ? Int(gestationalWeeks) : 40 }
+    var age: BabyAge { BabyAge(birthDate: birth, gestationalWeeks: weeksAtBirth) }
+
+    var photoImage: UIImage? { photo.flatMap(UIImage.init(data:)) }
+
+    var checkList: [MilestoneCheck] { (checks as? Set<MilestoneCheck>).map(Array.init) ?? [] }
+
+    var firstList: [FirstMoment] {
+        ((firsts as? Set<FirstMoment>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    }
+
+    var momentList: [Moment] {
+        ((moments as? Set<Moment>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    }
+
+    var growthList: [GrowthEntry] {
+        ((growth as? Set<GrowthEntry>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+    }
+
+    func answer(for milestoneID: String) -> MilestoneAnswer {
+        let match = checkList.first { $0.milestoneID == milestoneID }
+        return MilestoneAnswer(rawValue: match?.status ?? 0) ?? .unanswered
+    }
+
+    func check(for milestoneID: String) -> MilestoneCheck? {
+        checkList.first { $0.milestoneID == milestoneID }
+    }
+
+    func first(kind: String) -> FirstMoment? {
+        firstList.first { $0.kind == kind }
+    }
+
+    /// Photos newest-first across firsts and moments — used by the widget and month cards.
+    var allPhotos: [(date: Date, data: Data)] {
+        var items: [(Date, Data)] = []
+        for f in firstList { if let p = f.photo { items.append((f.date ?? .distantPast, p)) } }
+        for m in momentList { if let p = m.photo { items.append((m.date ?? .distantPast, p)) } }
+        return items.sorted { $0.0 > $1.0 }.map { (date: $0.0, data: $0.1) }
+    }
+}
+
+extension FirstMoment {
+    var catalogItem: FirstKind? { FirstsCatalog.kind(id: kind ?? "") }
+
+    var title: String {
+        if let t = customTitle, !t.isEmpty { return t }
+        return catalogItem?.title.text ?? tr("A first", "أول مرة")
+    }
+
+    var symbol: String { catalogItem?.symbol ?? "sparkles" }
+}
