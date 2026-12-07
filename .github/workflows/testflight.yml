@@ -1,23 +1,19 @@
 name: TestFlight
 
-# Runs automatically after a green "Build check" on redesign-v2, or by hand from the Actions tab.
+# Uploads every push to redesign-v2 to TestFlight (or run it by hand from the Actions tab).
 # Repository secrets needed: TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Build check"]
-    types: [completed]
+  push:
     branches: [redesign-v2]
+    paths-ignore: ['README.md', 'website/**', 'cloudkit/**']
 
 jobs:
   upload:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
