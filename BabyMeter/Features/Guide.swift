@@ -14,14 +14,17 @@ struct GuideView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if query.isEmpty {
-                        intro
-                        emergencyLink
+                        intro.reveal(0)
+                        emergencyLink.reveal(1)
                         section(title: tr("For \(baby.displayName)'s age", "لعمر \(baby.displayName)"),
                                 articles: NormalGuide.relevant(to: months, limit: 6))
-                        ForEach(GuideTopic.allCases) { topic in
+                            .reveal(2)
+                        ForEach(Array(GuideTopic.allCases.enumerated()), id: \.element) { index, topic in
                             let items = NormalGuide.articles.filter { $0.topic == topic }
                             if !items.isEmpty {
-                                section(title: topic.title.text, symbol: topic.symbol, articles: items)
+                                section(title: topic.title.text, icon: topic.icon, articles: items)
+                                    .reveal(3 + index)
+                                    .scrollDepth()
                             }
                         }
                     } else {
@@ -63,7 +66,7 @@ struct GuideView: View {
     private var emergencyLink: some View {
         NavigationLink(value: "emergency") {
             HStack(spacing: 14) {
-                IconTile(symbol: "cross.case.fill", tint: Palette.alert, size: 44)
+                IconBlob(icon: .help, tint: Palette.alert, size: 46)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("When to get help right away", "متى تطلب المساعدة فورًا"))
                         .font(.headline)
@@ -80,10 +83,10 @@ struct GuideView: View {
         .buttonStyle(.plain)
     }
 
-    private func section(title: String, symbol: String? = nil, articles: [NormalArticle]) -> some View {
+    private func section(title: String, icon: BMIcon? = nil, articles: [NormalArticle]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                if let symbol { Image(systemName: symbol).foregroundStyle(Palette.clay) }
+                if let icon { BMIconView(icon: icon, size: 22, color: Palette.clay) }
                 Text(title).font(.serif(.title3)).foregroundStyle(Palette.ink)
             }
             .padding(.horizontal, 4)

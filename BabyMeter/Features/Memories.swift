@@ -80,7 +80,8 @@ struct MemoriesView: View {
                     } label: {
                         FirstTile(kind: kind, first: map[kind.id], birth: baby.birth)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
+                    .scrollDepth()
                 }
                 ForEach(customFirsts, id: \.objectID) { first in
                     Button { editingExisting = ObjectSheet(first) } label: {
@@ -146,7 +147,8 @@ struct MemoriesView: View {
             } else {
                 ForEach(baby.momentList, id: \.objectID) { m in
                     Button { editingMoment = ObjectSheet(m) } label: { MomentRow(moment: m, birth: baby.birth) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
+                        .scrollDepth()
                 }
             }
         }
@@ -173,9 +175,7 @@ struct FirstTile: View {
                 LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
             } else {
                 (first == nil ? Palette.surface : Palette.claySoft)
-                Image(systemName: kind.symbol)
-                    .font(.system(size: 34, weight: .light))
-                    .foregroundStyle(first == nil ? Palette.inkFaint.opacity(0.6) : Palette.clay)
+                BMIconView(icon: kind.icon, size: 46, color: first == nil ? Palette.inkFaint.opacity(0.7) : Palette.clay, weight: 1.4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.bottom, 40)
             }
@@ -214,7 +214,7 @@ struct MomentRow: View {
             if moment.photo != nil {
                 BabyPhoto(data: moment.photo, name: "", key: moment.cacheKey, size: 76, cornerRadius: 16)
             } else {
-                IconTile(symbol: "text.quote", tint: Palette.sky, size: 76)
+                IconBlob(icon: .word, tint: Palette.sky, size: 76)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(moment.date?.longText ?? "")
@@ -283,7 +283,7 @@ struct FirstEditor: View {
                             .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.smallRadius, style: .continuous))
                     } else {
                         HStack(spacing: 12) {
-                            IconTile(symbol: kind.symbol, tint: Palette.clay, size: 44)
+                            IconBlob(icon: kind.icon, tint: Palette.clay, size: 48)
                             Text(kind.title.text).font(.serif(.title)).foregroundStyle(Palette.ink)
                         }
                     }
@@ -385,6 +385,12 @@ struct FirstEditor: View {
         WidgetBridge.update(baby: baby, isPremium: store.isPremium)
         saved.toggle()
         if existing == nil {
+            let title = isCustom ? customTitle.trimmingCharacters(in: .whitespaces) : kind.title.text
+            Celebrations.shared.celebrate(
+                tr("\(baby.displayName): \(title)!", "\(baby.displayName): \(title)!"),
+                subtitle: tr("Saved forever in the Firsts Book, at \(BabyAge.text(birthDate: baby.birth, at: date)).",
+                             "حُفظت للأبد في كتاب الأوائل، بعمر \(BabyAge.text(birthDate: baby.birth, at: date))."),
+                icon: isCustom ? .sparkle : kind.icon, delay: 0.45)
             state.firstsLogged += 1
             // Ask for a rating at a happy moment, once, after the third first.
             if state.firstsLogged == 3 { requestReview() }

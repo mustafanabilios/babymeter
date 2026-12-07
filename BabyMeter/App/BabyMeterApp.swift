@@ -85,6 +85,7 @@ struct RootView: View {
                 OnboardingFlow()
             }
         }
+        .overlay(alignment: .top) { CelebrationOverlay() }
         .tint(Palette.clay)
         .environment(\.locale, L10n.locale)
         .environment(\.layoutDirection, state.layoutDirection)
@@ -123,23 +124,130 @@ struct MainTabs: View {
     @ObservedObject var baby: Baby
     let babies: [Baby]
     @Environment(AppState.self) private var state
+    @State private var visited: Set<MainTab> = [.today]
 
     var body: some View {
         @Bindable var state = state
-        TabView(selection: $state.selectedTab) {
-            Tab(tr("Today", "اليوم"), systemImage: "sun.horizon", value: MainTab.today) {
-                TodayView(baby: baby, babies: babies)
+        ZStack(alignment: .bottom) {
+            ZStack {
+                ForEach(MainTab.allCases) { tab in
+                    if visited.contains(tab) {
+                        let active = tab == state.selectedTab
+                        page(tab)
+                            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 78) }
+                            .opacity(active ? 1 : 0)
+                            .scaleEffect(active ? 1 : 0.97)
+                            .blur(radius: active ? 0 : 6)
+                            .allowsHitTesting(active)
+                            .accessibilityHidden(!active)
+                            .zIndex(active ? 1 : 0)
+                    }
+                }
             }
-            Tab(tr("Growth", "النمو"), systemImage: "chart.line.uptrend.xyaxis", value: MainTab.grow) {
-                GrowView(baby: baby)
-            }
-            Tab(tr("Guide", "الدليل"), systemImage: "questionmark.bubble", value: MainTab.guide) {
-                GuideView(baby: baby)
-            }
-            Tab(tr("Memories", "الذكريات"), systemImage: "heart.text.square", value: MainTab.memories) {
-                MemoriesView(baby: baby)
-            }
+            FluidTabBar(selection: $state.selectedTab)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 6)
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onChange(of: state.selectedTab) { _, tab in visited.insert(tab) }
+        .sheet(isPresented: $state.showSettings) {
+            SettingsView(baby: baby, babies: babies)
+        }
+        .sheet(isPresented: $state.showBabySwitcher) {
+            BabySwitcherSheet(current: baby, babies: babies)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    @ViewBuilder
+    private func page(_ tab: MainTab) -> some View {
+        switch tab {
+        case .today: TodayView(baby: baby, babies: babies)
+        case .grow: GrowView(baby: baby)
+        case .guide: GuideView(baby: baby)
+        case .memories: MemoriesView(baby: baby)
+        }
+    }
+}
+
+// MARK: - Choosing a baby
+
+struct BabySwitcherSheet: View {
+    @ObservedObject var current: Baby
+    let babies: [Baby]
+    @Environment(AppState.self) private var state
+    @Environment(PlusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: ObjectSheet<Baby>?
+    @State private var adding = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(Array(babies.enumerated()), id: \.element.objectID) { index, b in
+                        let isCurrent = b == current
+                        Button {
+                            Haptics.select()
+                            withAnimation(Motion.fluid) {
+                                state.selectedBabyURI = b.objectID.uriRepresentation().absoluteString
+                            }
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 14) {
+                                BabyPhoto(data: b.photo, name: b.displayName, key: b.cacheKey, size: 56)
+                                    .overlay(Circle().strokeBorder(isCurrent ? Palette.clay : .clear, lineWidth: 2.5).padding(-4))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(b.displayName).font(.serif(.title3)).foregroundStyle(Palette.ink)
+                                    Text(b.age.text).font(.subheadline).foregroundStyle(Palette.inkSoft)
+                                }
+                                Spacer()
+                                Button { editing = ObjectSheet(b) } label: {
+                                    Image(systemName: "pencil")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(Palette.clay)
+                                        .frame(width: 36, height: 36)
+                                        .background(Palette.claySoft, in: Circle())
+                                }
+                                .buttonStyle(.pressable)
+                                .accessibilityLabel(tr("Edit \(b.displayName)", "تعديل \(b.displayName)"))
+                            }
+                            .card(padding: 14, fill: isCurrent ? Palette.claySoft.opacity(0.5) : Palette.surface)
+                        }
+                        .buttonStyle(.pressable)
+                        .reveal(index)
+                    }
+                    Button {
+                        state.requirePlus(.babies, isPremium: store.isPremium) { adding = true }
+                    } label: {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
+                                    .foregroundStyle(Palette.clay.opacity(0.6))
+                                Image(systemName: "plus").font(.headline).foregroundStyle(Palette.clay)
+                            }
+                            .frame(width: 56, height: 56)
+                            Text(tr("Add another baby", "أضف طفلًا آخر"))
+                                .font(.headline)
+                                .foregroundStyle(Palette.ink)
+                            Spacer()
+                            if !store.isPremium { PlusBadge() }
+                        }
+                        .card(padding: 14)
+                    }
+                    .buttonStyle(.pressable)
+                    .reveal(babies.count)
+                }
+                .padding(Metrics.pad)
+            }
+            .screenBackground()
+            .navigationTitle(tr("Your babies", "أطفالك"))
+            .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $editing) { item in BabyProfileEditor(baby: item.object) }
+            .sheet(isPresented: $adding) { BabyProfileEditor(baby: nil) }
+        }
+        .paywallHost()
     }
 }
 

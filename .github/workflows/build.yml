@@ -2,7 +2,7 @@ name: Build check
 
 on:
   push:
-    branches: [main, redesign-v2]
+    branches: [main, redesign-v2, wip-motion]
   pull_request:
   workflow_dispatch:
 

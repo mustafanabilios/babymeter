@@ -91,28 +91,28 @@ struct PaywallView: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 16) {
-            benefitRow("questionmark.bubble", Palette.clay,
+            benefitRow(.guide, Palette.clay,
                        tr("Every \"is this normal?\" answer", "كل إجابات «هل هذا طبيعي؟»"),
-                       tr("34 calm guides built on AAP, CDC & WHO advice", "34 دليلًا هادئًا مبنيًا على إرشادات AAP وCDC ومنظمة الصحة العالمية"))
-            benefitRow("checklist", Palette.sage,
+                       tr("46 calm answers built on AAP, CDC & WHO advice", "46 إجابة هادئة مبنية على إرشادات AAP وCDC ومنظمة الصحة العالمية"))
+            benefitRow(.growth, Palette.sage,
                        tr("All milestones + doctor notes", "كل المهارات + ملاحظات للطبيب"),
                        tr("CDC checklists to age 3, ready to share at checkups", "قوائم CDC حتى 3 سنوات، جاهزة للمشاركة في الفحوصات"))
-            benefitRow("chart.xyaxis.line", Palette.sky,
+            benefitRow(.development, Palette.sky,
                        tr("WHO growth percentiles", "مئينات النمو من منظمة الصحة العالمية"),
                        tr("Weight, length and head, plotted on real curves", "الوزن والطول ومحيط الرأس على منحنيات حقيقية"))
-            benefitRow("person.2", Palette.butter,
+            benefitRow(.social, Palette.butter,
                        tr("Share with your partner", "المشاركة مع الشريك"),
                        tr("Both parents, one timeline, synced through iCloud", "الوالدان، يوميات واحدة، مزامنة عبر iCloud"))
-            benefitRow("photo.stack", Palette.clay,
+            benefitRow(.memories, Palette.clay,
                        tr("Unlimited memories & photo widget", "ذكريات بلا حدود وويدجت الصور"),
                        tr("Month cards in every style, without watermark", "بطاقات الأشهر بكل التصاميم وبدون علامة مائية"))
         }
         .card(padding: 20)
     }
 
-    private func benefitRow(_ symbol: String, _ tint: Color, _ title: String, _ detail: String) -> some View {
+    private func benefitRow(_ icon: BMIcon, _ tint: Color, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            IconTile(symbol: symbol, tint: tint, size: 38)
+            IconBlob(icon: icon, tint: tint, size: 42)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
                 Text(detail).font(.footnote).foregroundStyle(Palette.inkSoft)

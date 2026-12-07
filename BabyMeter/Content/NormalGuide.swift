@@ -112,7 +112,9 @@ enum NormalGuide {
 
     // MARK: Articles
 
-    static let articles: [NormalArticle] = [
+    static let articles: [NormalArticle] = baseArticles + moreArticles
+
+    static let baseArticles: [NormalArticle] = [
         NormalArticle(id: "sneezing", topic: .breathing, ages: 0...3,
             question: LText("My newborn sneezes a lot. Is it a cold?", "طفلي المولود يعطس كثيرًا، هل هو زكام؟"),
             verdict: .usuallyNormal,

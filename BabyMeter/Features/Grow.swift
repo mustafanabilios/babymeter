@@ -21,13 +21,16 @@ struct GrowView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    Picker("", selection: $section) {
-                        Text(tr("Milestones", "المهارات")).tag(Pane.milestones)
-                        Text(tr("Weight & height", "الوزن والطول")).tag(Pane.body)
-                    }
-                    .pickerStyle(.segmented)
+                    FluidSegmented(options: [(value: Pane.milestones, title: tr("Milestones", "المهارات")), (value: Pane.body, title: tr("Weight & height", "الوزن والطول"))],
+                                   selection: $section)
 
-                    if section == .milestones { milestones } else { growth }
+                    ZStack {
+                        if section == .milestones {
+                            milestones.transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                        } else {
+                            growth.transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                        }
+                    }
                 }
                 .padding(.horizontal, Metrics.pad)
                 .padding(.bottom, 30)
@@ -57,9 +60,12 @@ struct GrowView: View {
                     let items = Milestones.items(at: checkpoint).filter { $0.area == area }
                     if !items.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            Label(area.title.text, systemImage: area.symbol)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(area.tint)
+                            HStack(spacing: 8) {
+                                BMIconView(icon: area.icon, size: 22, color: area.tint, drawTrigger: checkpoint)
+                                Text(area.title.text)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(area.tint)
+                            }
                             ForEach(items) { m in
                                 MilestoneRow(baby: baby, milestone: m)
                                 if m.id != items.last?.id { Divider().overlay(Palette.hairline) }
@@ -151,7 +157,7 @@ struct GrowView: View {
 
     private var lockedCheckpoint: some View {
         VStack(spacing: 14) {
-            IconTile(symbol: "binoculars", tint: Palette.clay, size: 54)
+            IconBlob(icon: .growth, tint: Palette.clay, size: 60, drawTrigger: checkpoint)
             Text(tr("See what's coming at \(Milestones.label(checkpoint))", "اكتشف ما القادم في عمر \(Milestones.label(checkpoint))"))
                 .font(.serif(.title3))
                 .multilineTextAlignment(.center)
@@ -189,10 +195,7 @@ struct GrowView: View {
 
     private var growth: some View {
         VStack(spacing: 18) {
-            Picker("", selection: $measure) {
-                ForEach(GrowthMeasure.allCases) { Text($0.title.text).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            FluidSegmented(options: GrowthMeasure.allCases.map { (value: $0, title: $0.title.text) }, selection: $measure)
 
             latestCard
             chartCard
@@ -376,11 +379,9 @@ struct MilestoneRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 if compact {
-                    Image(systemName: milestone.area.symbol)
-                        .font(.footnote)
-                        .foregroundStyle(milestone.area.tint)
+                    BMIconView(icon: milestone.area.icon, size: 18, color: milestone.area.tint)
                         .frame(width: 20)
-                        .padding(.top, 2)
+                        .padding(.top, 1)
                 }
                 Text(milestone.text.text)
                     .font(.subheadline)
@@ -423,11 +424,30 @@ struct MilestoneRow: View {
             c.baby = baby
             return c
         }()
+        let wasYes = check.status == MilestoneAnswer.yes.rawValue
         check.status = value.rawValue
         check.date = value == .unanswered ? nil : .now
         check.updatedBy = state.displayAuthor
         persistence.save()
         baby.objectWillChange.send()
+        if value == .yes && !wasYes { celebrate() } else { Haptics.select() }
+    }
+
+    private func celebrate() {
+        let siblings = Milestones.items(at: milestone.months)
+        let allDone = siblings.allSatisfy { baby.answer(for: $0.id) == .yes }
+        let name = baby.displayName
+        if allDone {
+            Celebrations.shared.celebrate(
+                tr("\(name) has every \(Milestones.label(milestone.months)) skill!", "\(name) أتقن كل مهارات \(Milestones.label(milestone.months))!"),
+                subtitle: tr("A whole stage, complete. Take a moment to enjoy this.", "مرحلة كاملة اكتملت. خذ لحظة لتستمتع بها."),
+                icon: .sparkle, big: true)
+        } else {
+            Celebrations.shared.celebrate(
+                tr("Look at \(name) go!", "خطوة جديدة لـ\(name)!"),
+                subtitle: milestone.text.text,
+                icon: milestone.area.icon)
+        }
     }
 }
 

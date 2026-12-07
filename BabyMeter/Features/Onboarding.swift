@@ -137,7 +137,7 @@ struct OnboardingFlow: View {
                 ForEach(ParentRole.allCases) { r in
                     Button { role = r } label: {
                         HStack(spacing: 14) {
-                            IconTile(symbol: r == .mom ? "heart" : (r == .dad ? "hand.thumbsup" : "person.2"), tint: role == r ? Palette.clay : Palette.inkSoft)
+                            IconBlob(icon: r == .mom ? .social : (r == .dad ? .wave : .smile), tint: role == r ? Palette.clay : Palette.inkSoft, size: 44, drawTrigger: role == r ? 1 : 0)
                             Text(r == .mom ? tr("I'm Mom", "أنا الأم") : (r == .dad ? tr("I'm Dad", "أنا الأب") : tr("I'm a caregiver", "أنا مقدّم رعاية")))
                                 .font(.headline)
                                 .foregroundStyle(Palette.ink)
@@ -303,7 +303,7 @@ struct OnboardingFlow: View {
                         if on { concerns.remove(c) } else { concerns.insert(c) }
                     } label: {
                         VStack(alignment: .leading, spacing: 12) {
-                            IconTile(symbol: c.symbol, tint: on ? Palette.clay : Palette.inkSoft)
+                            IconBlob(icon: c.icon, tint: on ? Palette.clay : Palette.inkSoft, size: 44, drawTrigger: on ? 1 : 0)
                             Text(c.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Palette.ink)

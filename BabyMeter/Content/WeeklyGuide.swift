@@ -14,7 +14,7 @@ enum WeeklyGuide {
     /// Picks the entry for a baby's developmental age (corrected for prematurity).
     static func entry(for age: BabyAge) -> GuideEntry {
         let days = age.usesCorrectedAge ? age.correctedDays : age.days
-        if days < 56 { return weeks[min(days / 7, weeks.count - 1)] }
+        if days < weeks.count * 7 { return weeks[min(days / 7, weeks.count - 1)] }
         let months = age.usesCorrectedAge ? Int(age.developmentalMonths) : age.months
         if months >= 36 { return monthly[36]! }
         if months >= 30 { return monthly[30]! }
@@ -25,7 +25,7 @@ enum WeeklyGuide {
     /// Label for the period: "Week 3" or "Month 5".
     static func periodLabel(for age: BabyAge) -> String {
         let days = age.usesCorrectedAge ? age.correctedDays : age.days
-        if days < 56 { return tr("Week \(days / 7 + 1)", "الأسبوع \(days / 7 + 1)") }
+        if days < weeks.count * 7 { return tr("Week \(days / 7 + 1)", "الأسبوع \(days / 7 + 1)") }
         return tr("This month", "هذا الشهر")
     }
 
@@ -94,6 +94,70 @@ enum WeeklyGuide {
                      LText("Smiling and cooing back at you", "يبتسم ويناغي ردًا عليك"),
                      LText("Calming when picked up", "يهدأ عندما تحمله")],
             tip: LText("Write your questions in BabyMeter before the visit so nothing is forgotten.", "اكتب أسئلتك قبل الزيارة حتى لا تنسى شيئًا.")),
+        GuideEntry(key: "w9",
+            title: LText("New rhythms", "إيقاعات جديدة"),
+            body: LText("Your baby is awake for longer and more interested in faces and voices. Feeds may start to space out a little, and some babies give a longer stretch of sleep at night.",
+                        "يبقى طفلك مستيقظًا لفترات أطول ويهتم أكثر بالوجوه والأصوات. قد تتباعد الرضعات قليلًا، ويمنح بعض الأطفال فترة نوم ليلية أطول."),
+            notice: [LText("Cooing back when you talk", "يناغي ردًا عندما تتكلم"),
+                     LText("Following you with the eyes", "يتابعك بعينيه"),
+                     LText("A longer stretch of night sleep", "فترة نوم ليلية أطول")],
+            tip: LText("Talk through your day out loud — you are your baby's favourite podcast.", "احكِ يومك بصوت مسموع — أنت البودكاست المفضل لطفلك.")),
+        GuideEntry(key: "w10",
+            title: LText("Hello, hands", "أهلًا باليدين"),
+            body: LText("Hands become the most interesting toy in the world. Your baby watches them, brings them to the mouth and starts to swipe at things nearby.",
+                        "تصبح اليدان أكثر لعبة مثيرة في العالم. يراقبهما طفلك ويضعهما في فمه ويبدأ بضرب الأشياء القريبة."),
+            notice: [LText("Staring at their fingers", "يحدّق في أصابعه"),
+                     LText("Sucking on fists", "يمص قبضته"),
+                     LText("Swiping at hanging toys", "يضرب الألعاب المعلّقة")],
+            tip: LText("Hang a soft toy within reach during floor time.", "علّق لعبة طرية في متناول يده أثناء وقت الأرض.")),
+        GuideEntry(key: "w11",
+            title: LText("Getting stronger", "يزداد قوة"),
+            body: LText("Neck and back muscles are working hard. In tummy time your baby lifts the head higher and may push up on the forearms.",
+                        "تعمل عضلات الرقبة والظهر بجد. في وقت البطن يرفع طفلك رأسه أعلى وقد يرتكز على ساعديه."),
+            notice: [LText("Steadier head when held upright", "رأس أثبت عند حمله منتصبًا"),
+                     LText("Mini push-ups on the tummy", "يرفع نفسه قليلًا على بطنه"),
+                     LText("Kicking with strong legs", "يركل بساقين قويتين")],
+            tip: LText("Lie face to face on the floor during tummy time — your face is the reward.", "استلقِ وجهًا لوجه على الأرض أثناء وقت البطن — وجهك هو المكافأة.")),
+        GuideEntry(key: "w12",
+            title: LText("The fog lifts", "ينقشع الضباب"),
+            body: LText("Around three months, crying often settles and days feel more predictable. Many parents say this is when they start to feel like themselves again.",
+                        "حول الشهر الثالث يهدأ البكاء غالبًا وتصبح الأيام أكثر انتظامًا. يقول كثير من الأهل إنهم يبدؤون باستعادة أنفسهم في هذه الفترة."),
+            notice: [LText("Less evening crying", "بكاء مسائي أقل"),
+                     LText("More predictable naps", "قيلولات أكثر انتظامًا"),
+                     LText("Real interest in people", "اهتمام حقيقي بالناس")],
+            tip: LText("Start a simple bedtime routine: the same three steps every night.", "ابدأ روتين نوم بسيطًا: الخطوات الثلاث نفسها كل ليلة.")),
+        GuideEntry(key: "w13",
+            title: LText("The first giggles", "أولى الضحكات"),
+            body: LText("Chuckles and first giggles may appear now. Your baby recognises familiar faces and lights up when you come close.",
+                        "قد تظهر القهقهات والضحكات الأولى الآن. يميّز طفلك الوجوه المألوفة ويشرق وجهه عندما تقترب."),
+            notice: [LText("Chuckling at silly sounds", "يقهقه للأصوات المضحكة"),
+                     LText("Excited kicking when you appear", "يركل بحماس عندما تظهر"),
+                     LText("Long \"conversations\" of coos", "«محادثات» طويلة من المناغاة")],
+            tip: LText("Save the first laugh in the Firsts Book — you'll want to remember it.", "احفظ أول ضحكة في كتاب الأوائل — ستريد تذكّرها.")),
+        GuideEntry(key: "w14",
+            title: LText("Rocking and rolling", "يتأرجح ويتقلّب"),
+            body: LText("Many babies rock side to side and some roll from tummy to back. From now on, never leave your baby alone on a bed, sofa or changing table.",
+                        "يتأرجح كثير من الأطفال من جانب لآخر، ويتقلب بعضهم من البطن إلى الظهر. من الآن فصاعدًا لا تترك طفلك وحده على سرير أو كنبة أو طاولة تغيير."),
+            notice: [LText("Rocking onto the side", "يتأرجح على جنبه"),
+                     LText("A surprise roll", "تقلّب مفاجئ"),
+                     LText("Lifting legs and grabbing feet", "يرفع ساقيه ويمسك قدميه")],
+            tip: LText("When rolling starts, stop swaddling and use a sleep sack instead.", "عندما يبدأ التقلب، توقّف عن اللف واستخدم كيس النوم بدلًا منه.")),
+        GuideEntry(key: "w15",
+            title: LText("Reaching on purpose", "يمد يده عن قصد"),
+            body: LText("Your baby now reaches for what they want, grabs it and explores it with the mouth. Exploring by mouth is normal and important.",
+                        "يمد طفلك يده الآن إلى ما يريده، ويمسكه ويستكشفه بفمه. الاستكشاف بالفم طبيعي ومهم."),
+            notice: [LText("Grabbing toys you offer", "يمسك الألعاب التي تقدّمها"),
+                     LText("Everything goes to the mouth", "كل شيء يذهب إلى الفم"),
+                     LText("Lots of drool", "لعاب كثير")],
+            tip: LText("Offer safe toys of different textures: soft, crinkly, smooth.", "قدّم ألعابًا آمنة بملمس مختلف: طري، مُقرقِع، أملس.")),
+        GuideEntry(key: "w16",
+            title: LText("The four-month change", "تحوّل الشهر الرابع"),
+            body: LText("Sleep cycles mature around now, so night waking can briefly increase. The 4-month checkup usually includes the next round of vaccines.",
+                        "تنضج دورات النوم في هذه الفترة، فقد يزداد الاستيقاظ الليلي مؤقتًا. يتضمن فحص الشهر الرابع عادةً الجولة التالية من التطعيمات."),
+            notice: [LText("More night waking for a while", "استيقاظ ليلي أكثر لفترة"),
+                     LText("Laughing out loud", "ضحكات عالية"),
+                     LText("Holding the head steady", "يثبّت رأسه جيدًا")],
+            tip: LText("Bring your milestone answers and questions to the 4-month visit.", "اصطحب إجاباتك عن المهارات وأسئلتك إلى زيارة الشهر الرابع.")),
     ]
 
     static let monthly: [Int: GuideEntry] = [

@@ -8,7 +8,6 @@ struct TodayView: View {
 
     @Environment(AppState.self) private var state
     @Environment(PlusStore.self) private var store
-    @State private var showSettings = false
     @State private var editingFirst: FirstKind?
     @State private var showMonthCard = false
     @State private var article: NormalArticle?
@@ -18,23 +17,32 @@ struct TodayView: View {
     private var age: BabyAge { baby.age }
     private var guide: GuideEntry { WeeklyGuide.entry(for: age) }
 
+    private var showsBasics: Bool { age.months < 12 || !baby.logList.isEmpty }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    topBar
-                    hero
-                    thisWeek
-                    if state.concerns.contains(Concern.memories.rawValue) {
-                        firstPrompt
-                        milestonesCard
+                    greeting.reveal(0)
+                    hero.reveal(1)
+                    if showsBasics && (state.concerns.contains(Concern.feeding.rawValue) || state.concerns.contains(Concern.sleep.rawValue) || age.months < 3) {
+                        DailyBasicsCard(baby: baby).reveal(2).scrollDepth()
+                        thisWeek.reveal(3).scrollDepth()
                     } else {
-                        milestonesCard
-                        firstPrompt
+                        thisWeek.reveal(2).scrollDepth()
+                        if showsBasics { DailyBasicsCard(baby: baby).reveal(3).scrollDepth() }
                     }
-                    normalNow
-                    countdown
-                    tryToday
+                    if state.concerns.contains(Concern.memories.rawValue) {
+                        firstPrompt.reveal(4).scrollDepth()
+                        milestonesCard.reveal(5).scrollDepth()
+                    } else {
+                        milestonesCard.reveal(4).scrollDepth()
+                        firstPrompt.reveal(5).scrollDepth()
+                    }
+                    tipOfTheDay.reveal(6).scrollDepth()
+                    normalNow.reveal(7)
+                    countdown.reveal(8).scrollDepth()
+                    tryToday.reveal(9).scrollDepth()
                     disclaimer
                 }
                 .padding(.horizontal, Metrics.pad)
@@ -42,62 +50,92 @@ struct TodayView: View {
                 .readableWidth()
             }
             .screenBackground()
-            .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSettings) { SettingsView(baby: baby, babies: babies) }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { babyButton }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        Haptics.tap()
+                        state.showSettings = true
+                    } label: {
+                        Image(systemName: "person.2.circle")
+                            .font(.title3)
+                            .foregroundStyle(Palette.ink)
+                    }
+                    .accessibilityLabel(tr("Family & settings", "العائلة والإعدادات"))
+                }
+            }
             .sheet(item: $editingFirst) { kind in FirstEditor(baby: baby, kind: kind, existing: baby.first(kind: kind.id)) }
             .sheet(isPresented: $showMonthCard) { MonthCardSheet(baby: baby, month: max(1, age.months)) }
             .sheet(item: $article) { a in NavigationStack { ArticleView(article: a) }.paywallHost() }
             .sheet(isPresented: $showEmergency) { NavigationStack { EmergencyView() } }
+            .task { celebrateMonthBirthdayIfNeeded() }
         }
     }
 
-    // MARK: Top bar
+    // MARK: Header
 
-    private var topBar: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(state.greeting)
-                    .font(.subheadline.weight(.medium))
+    private var babyButton: some View {
+        Button {
+            Haptics.tap()
+            state.showBabySwitcher = true
+        } label: {
+            HStack(spacing: 8) {
+                BabyPhoto(data: baby.photo, name: baby.displayName, key: baby.cacheKey, size: 28)
+                Text(baby.displayName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
                     .foregroundStyle(Palette.inkSoft)
-                Text(Date.now.longText)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.inkFaint)
             }
-            Spacer()
-            if babies.count > 1 {
-                Menu {
-                    ForEach(babies, id: \.objectID) { b in
-                        Button {
-                            state.selectedBabyURI = b.objectID.uriRepresentation().absoluteString
-                        } label: {
-                            if b == baby {
-                                Label(b.displayName, systemImage: "checkmark")
-                            } else {
-                                Text(b.displayName)
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(baby.displayName).font(.subheadline.weight(.semibold))
-                        Image(systemName: "chevron.down").font(.caption.weight(.bold))
-                    }
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Palette.surface, in: Capsule())
-                }
-            }
-            Button { showSettings = true } label: {
-                Image(systemName: "person.crop.circle")
-                    .font(.title2)
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Palette.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(Palette.hairline, lineWidth: 0.5))
-            }
-            .accessibilityLabel(tr("Family & settings", "العائلة والإعدادات"))
+            .padding(.trailing, 4)
         }
-        .padding(.top, 8)
+        .accessibilityLabel(tr("Switch baby", "تبديل الطفل"))
+    }
+
+    private var greeting: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(state.greeting)
+                .font(.serif(.title2))
+                .foregroundStyle(Palette.ink)
+            Text(Date.now.longText)
+                .font(.footnote)
+                .foregroundStyle(Palette.inkFaint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 4)
+    }
+
+    /// On a month birthday, celebrate once when Today first opens.
+    private func celebrateMonthBirthdayIfNeeded() {
+        guard age.isMonthBirthday else { return }
+        let key = "celebratedMonth-\(baby.cacheKey)-\(age.months)"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        Celebrations.shared.celebrate(
+            age.months % 12 == 0 ? tr("Happy birthday, \(baby.displayName)!", "عيد ميلاد سعيد يا \(baby.displayName)!")
+                                 : tr("\(baby.displayName) is \(Count.months(age.months)) today", "عمر \(baby.displayName) اليوم \(Count.months(age.months))"),
+            subtitle: tr("Take this month's photo and make the month card.", "التقط صورة هذا الشهر واصنع بطاقة الشهر."),
+            icon: .birthday, big: true, delay: 0.8)
+    }
+
+    // MARK: Tip of the day
+
+    private var tipOfTheDay: some View {
+        let tip = DailyTips.tip(for: age)
+        return HStack(alignment: .top, spacing: 14) {
+            IconBlob(icon: tip.icon, tint: Palette.sky, size: 46)
+            VStack(alignment: .leading, spacing: 6) {
+                Eyebrow(text: tr("Today's note", "ملاحظة اليوم"), tint: Palette.sky)
+                Text(tip.text.text)
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card(padding: 18)
     }
 
     // MARK: Hero
@@ -120,6 +158,7 @@ struct TodayView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 340)
                     .clipped()
+                    .stretchyHeader()
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
             } else {
                 LinearGradient(colors: [Palette.claySoft, Palette.butterSoft], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -145,6 +184,7 @@ struct TodayView: View {
                     .foregroundStyle(hasPhoto ? .white : Palette.ink)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(headline.value).font(.serifSize(24))
+                        .contentTransition(.numericText())
                     Text(headline.unit).font(.headline)
                     if let detail = headline.detail {
                         Text("· \(detail)").font(.headline).opacity(0.85)
@@ -229,7 +269,7 @@ struct TodayView: View {
             HStack(spacing: 14) {
                 ZStack {
                     ProgressRing(progress: items.isEmpty ? 0 : Double(done) / Double(items.count), lineWidth: 5, tint: Palette.sage)
-                    Text("\(done)").font(.headline).foregroundStyle(Palette.ink)
+                    RollingNumber(value: done, font: .headline)
                 }
                 .frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
@@ -272,7 +312,7 @@ struct TodayView: View {
         if let next = FirstsCatalog.nextPrompt(ageMonths: age.developmentalMonths, saved: saved) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    IconTile(symbol: next.symbol, tint: Palette.clay, size: 44)
+                    IconBlob(icon: next.icon, tint: Palette.clay, size: 48)
                     VStack(alignment: .leading, spacing: 2) {
                         Eyebrow(text: tr("Firsts book", "كتاب الأوائل"))
                         Text(next.prompt.text)
@@ -307,7 +347,11 @@ struct TodayView: View {
                     ForEach(articles) { a in
                         Button { article = a } label: {
                             VStack(alignment: .leading, spacing: 12) {
-                                VerdictBadge(verdict: a.verdict)
+                                HStack {
+                                    BMIconView(icon: a.topic.icon, size: 22, color: a.verdict.tint)
+                                    Spacer()
+                                    VerdictBadge(verdict: a.verdict)
+                                }
                                 Text(a.question.text)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(Palette.ink)
@@ -320,11 +364,19 @@ struct TodayView: View {
                             .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 0.5))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
+                        .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                            content
+                                .scaleEffect(phase.isIdentity ? 1 : 0.92)
+                                .rotation3DEffect(.degrees(phase.value * -8), axis: (x: 0, y: 1, z: 0))
+                                .opacity(phase.isIdentity ? 1 : 0.7)
+                        }
                     }
                 }
                 .padding(.horizontal, 2)
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned)
             Button { showEmergency = true } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "cross.case.fill").foregroundStyle(Palette.alert)

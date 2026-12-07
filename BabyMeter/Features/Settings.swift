@@ -92,7 +92,7 @@ struct SettingsView: View {
     private var accountSection: some View {
         Section {
             HStack(spacing: 14) {
-                IconTile(symbol: state.role == .dad ? "person.fill" : "heart.fill", tint: Palette.clay, size: 46)
+                IconBlob(icon: state.role == .dad ? .wave : .social, tint: Palette.clay, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.parentName.isEmpty ? state.role.title : state.parentName).font(.headline)
                     Text(state.appleUserID != nil ? tr("Signed in with Apple", "مسجّل عبر Apple") : tr("Not signed in", "غير مسجّل"))

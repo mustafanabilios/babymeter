@@ -113,6 +113,8 @@ final class AppState {
     var selectedTab: MainTab = .today
     var paywallReason: PaywallReason?
     var openArticleID: String?
+    var showSettings = false
+    var showBabySwitcher = false
 
     /// Bumps whenever the language changes so the whole UI re-renders.
     private(set) var languageVersion = 0

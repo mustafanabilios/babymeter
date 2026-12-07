@@ -18,6 +18,19 @@ public class Baby: NSManagedObject {
     @NSManaged public var firsts: NSSet?
     @NSManaged public var moments: NSSet?
     @NSManaged public var growth: NSSet?
+    @NSManaged public var logs: NSSet?
+}
+
+@objc(CareLog)
+public class CareLog: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var kind: String?
+    @NSManaged public var start: Date?
+    @NSManaged public var end: Date?
+    @NSManaged public var amount: Double
+    @NSManaged public var detail: String?
+    @NSManaged public var createdBy: String?
+    @NSManaged public var baby: Baby?
 }
 
 @objc(MilestoneCheck)
@@ -101,6 +114,10 @@ extension Baby {
 
     var growthList: [GrowthEntry] {
         ((growth as? Set<GrowthEntry>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+    }
+
+    var logList: [CareLog] {
+        ((logs as? Set<CareLog>).map(Array.init) ?? []).sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }
     }
 
     func answer(for milestoneID: String) -> MilestoneAnswer {

@@ -11,7 +11,18 @@
         <relationship name="checks" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="MilestoneCheck" inverseName="baby" inverseEntity="MilestoneCheck"/>
         <relationship name="firsts" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="FirstMoment" inverseName="baby" inverseEntity="FirstMoment"/>
         <relationship name="growth" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="GrowthEntry" inverseName="baby" inverseEntity="GrowthEntry"/>
+        <relationship name="logs" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="CareLog" inverseName="baby" inverseEntity="CareLog"/>
         <relationship name="moments" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Moment" inverseName="baby" inverseEntity="Moment"/>
+    </entity>
+    <entity name="CareLog" representedClassName="CareLog" syncable="YES">
+        <attribute name="amount" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="createdBy" optional="YES" attributeType="String"/>
+        <attribute name="detail" optional="YES" attributeType="String"/>
+        <attribute name="end" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="kind" optional="YES" attributeType="String"/>
+        <attribute name="start" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="uuid" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <relationship name="baby" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Baby" inverseName="logs" inverseEntity="Baby"/>
     </entity>
     <entity name="FirstMoment" representedClassName="FirstMoment" syncable="YES">
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>

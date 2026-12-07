@@ -25,6 +25,32 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
+    RECORD TYPE CD_CareLog (
+        "___createTime"              TIMESTAMP,
+        "___createdBy"               REFERENCE,
+        "___etag"                    STRING,
+        "___modTime"                 TIMESTAMP,
+        "___modifiedBy"              REFERENCE,
+        "___recordID"                REFERENCE QUERYABLE,
+        CD_amount                    DOUBLE,
+        CD_baby                      STRING,
+        CD_createdBy                 STRING,
+        CD_createdBy_ckAsset         ASSET,
+        CD_detail                    STRING,
+        CD_detail_ckAsset            ASSET,
+        CD_end                       TIMESTAMP,
+        CD_entityName                STRING,
+        CD_kind                      STRING,
+        CD_kind_ckAsset              ASSET,
+        CD_moveReceipt               BYTES,
+        CD_moveReceipt_ckAsset       ASSET,
+        CD_start                     TIMESTAMP,
+        CD_uuid                      STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
     RECORD TYPE CD_FirstMoment (
         "___createTime"              TIMESTAMP,
         "___createdBy"               REFERENCE,
