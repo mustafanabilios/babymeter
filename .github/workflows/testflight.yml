@@ -1,7 +1,7 @@
 name: TestFlight
 
 # Uploads every push to redesign-v2 to TestFlight (or run it by hand from the Actions tab).
-# Repository secrets needed: TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64
+# Repository secrets needed: TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and the .p8 key as ASC_KEY_P8 (pasted as text) or ASC_KEY_P8_BASE64
 on:
   workflow_dispatch:
   push:
@@ -31,11 +31,13 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           missing=""
-          for name in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
+          for name in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do
             [ -z "${!name}" ] && missing="$missing $name"
           done
+          [ -z "$ASC_KEY_P8$ASC_KEY_P8_BASE64" ] && missing="$missing ASC_KEY_P8"
           if [ -n "$missing" ]; then
             echo "::error::Missing repository secrets:$missing (Settings > Secrets and variables > Actions)"
             exit 1
@@ -45,9 +47,14 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           mkdir -p "$HOME/private_keys"
-          echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          if [ -n "$ASC_KEY_P8" ]; then
+            printf '%s\n' "$ASC_KEY_P8" > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          else
+            echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          fi
 
       - name: Archive
         env:
