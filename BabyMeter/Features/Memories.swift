@@ -29,9 +29,9 @@ struct MemoriesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    firstsBook
-                    monthCards
-                    moments
+                    firstsBook.reveal(0)
+                    monthCards.reveal(1)
+                    moments.reveal(2)
                 }
                 .padding(.horizontal, Metrics.pad)
                 .padding(.bottom, 30)
@@ -104,7 +104,7 @@ struct MemoriesView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach((1...min(months, 36)).reversed(), id: \.self) { m in
-                        Button { cardMonth = m } label: {
+                        Button { Haptics.tap(); cardMonth = m } label: {
                             VStack(spacing: 2) {
                                 Text("\(m)").font(.serifSize(30)).foregroundStyle(Palette.clay)
                                 Text(m == 1 ? tr("month", "شهر") : tr("months", "أشهر"))

@@ -23,9 +23,9 @@ struct PaywallView: View {
             BreathingBackground()
             ScrollView {
                 VStack(spacing: 24) {
-                    hero
-                    benefits
-                    plans
+                    hero.reveal(0)
+                    benefits.reveal(1)
+                    plans.reveal(2)
                     if let days = store.trialDays(plan) { trialTimeline(days: days) }
                     cta
                     footer
