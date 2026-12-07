@@ -17,7 +17,7 @@ struct SettingsView: View {
     @State private var share: CKShare?
     @State private var isPreparingShare = false
     @State private var shareError: String?
-    @State private var editingBaby: Baby?
+    @State private var editingBaby: ObjectSheet<Baby>?
     @State private var addingBaby = false
     @State private var confirmDelete = false
     @State private var showOfferCode = false
@@ -70,7 +70,7 @@ struct SettingsView: View {
                 iCloudAvailable = status == .available
             }
             .paywallHost()
-            .sheet(item: $editingBaby) { b in BabyProfileEditor(baby: b) }
+            .sheet(item: $editingBaby) { item in BabyProfileEditor(baby: item.object) }
             .sheet(isPresented: $addingBaby) { BabyProfileEditor(baby: nil) }
             .offerCodeRedemption(isPresented: $showOfferCode) { _ in Task { await store.refresh() } }
             .confirmationDialog(tr("Delete \(baby.displayName)?", "حذف \(baby.displayName)؟"), isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -199,7 +199,7 @@ struct SettingsView: View {
     private var babiesSection: some View {
         Section(tr("Babies", "الأطفال")) {
             ForEach(babies, id: \.objectID) { b in
-                Button { editingBaby = b } label: {
+                Button { editingBaby = ObjectSheet(b) } label: {
                     HStack(spacing: 12) {
                         BabyPhoto(data: b.photo, name: b.displayName, key: b.cacheKey, size: 44)
                         VStack(alignment: .leading, spacing: 2) {

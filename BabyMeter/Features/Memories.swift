@@ -8,15 +8,19 @@ struct MemoriesView: View {
     @Environment(PlusStore.self) private var store
 
     @State private var editingFirst: FirstKind?
-    @State private var editingExisting: FirstMoment?
+    @State private var editingExisting: ObjectSheet<FirstMoment>?
     @State private var newMoment = false
-    @State private var editingMoment: Moment?
+    @State private var editingMoment: ObjectSheet<Moment>?
     @State private var cardMonth: Int?
 
     private var saved: [String: FirstMoment] {
         var map: [String: FirstMoment] = [:]
         for f in baby.firstList { if let k = f.kind, map[k] == nil { map[k] = f } }
         return map
+    }
+
+    static func kind(for first: FirstMoment) -> FirstKind {
+        first.catalogItem ?? FirstKind(id: "custom", title: LText(first.title, first.title), prompt: LText("", ""), symbol: "sparkles", typicalMonths: 0)
     }
 
     private var customFirsts: [FirstMoment] { baby.firstList.filter { $0.catalogItem == nil } }
@@ -51,9 +55,11 @@ struct MemoriesView: View {
                 }
             }
             .sheet(item: $editingFirst) { kind in FirstEditor(baby: baby, kind: kind, existing: kind.id == "custom" ? nil : saved[kind.id]) }
-            .sheet(item: $editingExisting) { first in FirstEditor(baby: baby, kind: first.catalogItem ?? FirstKind(id: "custom", title: LText(first.title, first.title), prompt: LText("", ""), symbol: "sparkles", typicalMonths: 0), existing: first) }
+            .sheet(item: $editingExisting) { item in
+                FirstEditor(baby: baby, kind: Self.kind(for: item.object), existing: item.object)
+            }
             .sheet(isPresented: $newMoment) { MomentEditor(baby: baby, existing: nil) }
-            .sheet(item: $editingMoment) { m in MomentEditor(baby: baby, existing: m) }
+            .sheet(item: $editingMoment) { item in MomentEditor(baby: baby, existing: item.object) }
             .sheet(item: Binding(get: { cardMonth.map(MonthID.init) }, set: { cardMonth = $0?.month })) { id in
                 MonthCardSheet(baby: baby, month: id.month)
             }
@@ -70,14 +76,14 @@ struct MemoriesView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(FirstsCatalog.all) { kind in
                     Button {
-                        if let existing = map[kind.id] { editingExisting = existing } else { editingFirst = kind }
+                        if let existing = map[kind.id] { editingExisting = ObjectSheet(existing) } else { editingFirst = kind }
                     } label: {
                         FirstTile(kind: kind, first: map[kind.id], birth: baby.birth)
                     }
                     .buttonStyle(.plain)
                 }
                 ForEach(customFirsts, id: \.objectID) { first in
-                    Button { editingExisting = first } label: {
+                    Button { editingExisting = ObjectSheet(first) } label: {
                         FirstTile(kind: FirstKind(id: "custom", title: LText(first.title, first.title), prompt: LText("", ""), symbol: "sparkles", typicalMonths: 0),
                                   first: first, birth: baby.birth)
                     }
@@ -139,7 +145,7 @@ struct MemoriesView: View {
                 .card(padding: 22)
             } else {
                 ForEach(baby.momentList, id: \.objectID) { m in
-                    Button { editingMoment = m } label: { MomentRow(moment: m, birth: baby.birth) }
+                    Button { editingMoment = ObjectSheet(m) } label: { MomentRow(moment: m, birth: baby.birth) }
                         .buttonStyle(.plain)
                 }
             }

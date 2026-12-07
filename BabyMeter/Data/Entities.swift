@@ -135,3 +135,12 @@ extension FirstMoment {
 
     var symbol: String { catalogItem?.symbol ?? "sparkles" }
 }
+
+// MARK: - Sheet identity
+
+/// Wraps a managed object so it can drive `.sheet(item:)` by its objectID.
+struct ObjectSheet<T: NSManagedObject>: Identifiable {
+    let object: T
+    var id: NSManagedObjectID { object.objectID }
+    init(_ object: T) { self.object = object }
+}
