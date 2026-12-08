@@ -73,7 +73,3 @@ jobs:
               for b in waiting:
                   print("Adding build", b["attributes"]["version"], "to", g["attributes"]["name"])
                   send("POST", "/v1/betaGroups/%s/relationships/builds" % g["id"], {"data": [{"type": "builds", "id": b["id"]}]})
-              if not g["attributes"].get("hasAccessToAllBuilds"):
-                  print("Turning on automatic distribution for", g["attributes"]["name"])
-                  send("PATCH", "/v1/betaGroups/%s" % g["id"],
-                       {"data": {"type": "betaGroups", "id": g["id"], "attributes": {"hasAccessToAllBuilds": True}}})
