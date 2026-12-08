@@ -160,3 +160,65 @@ jobs:
             ${{ runner.temp }}/archive.log
             ${{ runner.temp }}/export.log
             ${{ runner.temp }}/upload.log
+
+  # After Apple finishes processing the upload, hand the build to the internal group
+  # (App Store Connect Users) so it shows up in the TestFlight app. Internal testing only:
+  # external groups are never touched and nothing is submitted for review.
+  internal-testers:
+    needs: upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - run: pip install --quiet pyjwt cryptography requests
+      - name: Add the build to internal testers
+        shell: python
+        run: |
+          import os, re, time, json, jwt, requests
+          build_number = str(100 + int("${{ github.run_number }}"))
+          s = os.environ["ASC_PRIVATE_KEY"].replace("\r\n", "\n").replace("\\n", "\n").strip()
+          m = re.search(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----(.*)-----END \1-----", s, re.S)
+          body = re.sub(r"\s+", "", m.group(2))
+          pem = "-----BEGIN %s-----\n" % m.group(1) + "\n".join(body[i:i+64] for i in range(0, len(body), 64)) + "\n-----END %s-----\n" % m.group(1)
+          B = "https://api.appstoreconnect.apple.com"
+          def headers():
+              now = int(time.time())
+              t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
+                             pem, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+              return {"Authorization": "Bearer " + t, "Content-Type": "application/json"}
+          def get(path, **params):
+              r = requests.get(B + path, headers=headers(), params=params, timeout=30)
+              r.raise_for_status()
+              return r.json()
+
+          app = get("/v1/apps", **{"filter[bundleId]": os.environ["APP_BUNDLE"]})["data"][0]
+          build = None
+          for attempt in range(80):  # up to ~40 minutes of processing
+              res = get("/v1/builds", **{"filter[app]": app["id"], "filter[version]": build_number,
+                                         "include": "buildBetaDetail", "limit": "1"})
+              if res["data"]:
+                  build = res["data"][0]
+                  state = build["attributes"].get("processingState")
+                  print("Build", build_number, "processingState:", state)
+                  if state == "VALID":
+                      break
+                  if state in ("FAILED", "INVALID"):
+                      raise SystemExit("Apple could not process build %s - check the App Store Connect email for the reason." % build_number)
+              else:
+                  print("Build", build_number, "not visible yet")
+              time.sleep(30)
+          else:
+              raise SystemExit("Build %s was still processing after 40 minutes." % build_number)
+
+          detail = next((i for i in res.get("included", []) if i["type"] == "buildBetaDetails"), {})
+          print("internalBuildState:", detail.get("attributes", {}).get("internalBuildState"))
+          groups = get("/v1/betaGroups", **{"filter[app]": app["id"]})["data"]
+          for g in [g for g in groups if g["attributes"].get("isInternalGroup")]:
+              r = requests.post(B + "/v1/betaGroups/%s/relationships/builds" % g["id"], headers=headers(),
+                                data=json.dumps({"data": [{"type": "builds", "id": build["id"]}]}), timeout=30)
+              print("Added build", build_number, "to", g["attributes"]["name"], "->", r.status_code, "" if r.status_code < 300 else r.text[:300])
+              r.raise_for_status()
