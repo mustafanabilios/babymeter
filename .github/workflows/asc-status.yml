@@ -1,7 +1,8 @@
 name: TestFlight status
 
-# Read-only: prints the latest builds and their TestFlight state from App Store Connect.
-# Runs on pushes to the asc-status branch or by hand. Never submits anything for review.
+# Prints the latest builds and their TestFlight state, and makes sure every processed build is
+# available to the internal group (App Store Connect Users). Internal testing only: nothing is
+# submitted for review and external groups are never touched. Runs on pushes to asc-status or by hand.
 on:
   workflow_dispatch:
   push:
@@ -35,6 +36,9 @@ jobs:
               r = requests.get(B + path, headers=H, params=params, timeout=30)
               if r.status_code >= 300: print("GET", path, r.status_code, r.text[:400])
               return r.json()
+          def send(method, path, payload):
+              r = requests.request(method, B + path, headers={**H, "Content-Type": "application/json"}, data=json.dumps(payload), timeout=30)
+              print(method, path, r.status_code, "" if r.status_code < 300 else r.text[:400])
 
           app = get("/v1/apps", **{"filter[bundleId]": os.environ["APP_BUNDLE"]})["data"][0]
           print("App:", app["attributes"]["name"], app["id"])
@@ -46,16 +50,30 @@ jobs:
               a = b["attributes"]
               pv = inc.get(("preReleaseVersions", (b["relationships"]["preReleaseVersion"].get("data") or {}).get("id")), {})
               bd = inc.get(("buildBetaDetails", (b["relationships"]["buildBetaDetail"].get("data") or {}).get("id")), {})
-              groups = get("/v1/builds/%s/betaGroups" % b["id"]).get("data", [])
               print("\nBuild %s (%s)  uploaded %s" % (a["version"], pv.get("attributes", {}).get("version"), a.get("uploadedDate")))
               print("  processingState:", a.get("processingState"), " expired:", a.get("expired"),
                     " usesNonExemptEncryption:", a.get("usesNonExemptEncryption"))
               print("  internalBuildState:", bd.get("attributes", {}).get("internalBuildState"),
                     " externalBuildState:", bd.get("attributes", {}).get("externalBuildState"))
-              print("  in groups:", [g["attributes"]["name"] + (" (internal)" if g["attributes"].get("isInternalGroup") else "") for g in groups])
 
+          groups = get("/v1/betaGroups", **{"filter[app]": app["id"]}).get("data", [])
+          internal = [g for g in groups if g["attributes"].get("isInternalGroup")]
           print("\nBeta groups:")
-          for g in get("/v1/betaGroups", **{"filter[app]": app["id"]}).get("data", []):
+          for g in groups:
               ga = g["attributes"]
               print(" -", ga["name"], "internal" if ga.get("isInternalGroup") else "external",
                     "| auto-distribute new builds:", ga.get("hasAccessToAllBuilds"))
+
+          # Processed builds waiting for internal testers -> add them to the internal group(s).
+          waiting = [b for b in builds["data"] if b["attributes"].get("processingState") == "VALID"
+                     and not b["attributes"].get("expired")
+                     and inc.get(("buildBetaDetails", (b["relationships"]["buildBetaDetail"].get("data") or {}).get("id")), {})
+                            .get("attributes", {}).get("internalBuildState") == "READY_FOR_BETA_TESTING"]
+          for g in internal:
+              for b in waiting:
+                  print("Adding build", b["attributes"]["version"], "to", g["attributes"]["name"])
+                  send("POST", "/v1/betaGroups/%s/relationships/builds" % g["id"], {"data": [{"type": "builds", "id": b["id"]}]})
+              if not g["attributes"].get("hasAccessToAllBuilds"):
+                  print("Turning on automatic distribution for", g["attributes"]["name"])
+                  send("PATCH", "/v1/betaGroups/%s" % g["id"],
+                       {"data": {"type": "betaGroups", "id": g["id"], "attributes": {"hasAccessToAllBuilds": True}}})
