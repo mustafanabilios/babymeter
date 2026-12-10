@@ -1,4 +1,7 @@
+import CoreData
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 import StoreKit
 
 /// The Firsts Book, month cards and everyday moments — the part parents will treasure.
@@ -12,7 +15,9 @@ struct MemoriesView: View {
     @State private var pane: Pane = .firsts
     @State private var editingFirst: FirstKind?
     @State private var newMoment = false
-    @State private var editingMoment: ObjectSheet<Moment>?
+    @State private var momentSelection: NSManagedObjectID?
+    @State private var storyOpen = false
+    @State private var albumMoment: ObjectSheet<Moment>?
     @State private var cardMonth: Int?
     @State private var openFirst: OpenFirst?
     @State private var showPoster = false
@@ -47,8 +52,8 @@ struct MemoriesView: View {
                         .transition(.opacity.combined(with: .offset(y: 18)))
                     case .moments:
                         VStack(alignment: .leading, spacing: 26) {
-                            monthCards.reveal(0)
-                            moments.reveal(1)
+                            moments.reveal(0)
+                            monthCards.reveal(1)
                         }
                         .padding(.horizontal, Metrics.pad)
                         .padding(.bottom, 30)
@@ -88,7 +93,19 @@ struct MemoriesView: View {
             }
             .sheet(item: $editingFirst) { kind in FirstEditor(baby: baby, kind: kind, existing: kind.id == "custom" ? nil : saved[kind.id]) }
             .sheet(isPresented: $newMoment) { MomentEditor(baby: baby, existing: nil) }
-            .sheet(item: $editingMoment) { item in MomentEditor(baby: baby, existing: item.object) }
+            .sheet(item: $albumMoment) { item in
+                MomentAlbumView(moment: item.object, birth: baby.birth)
+                    .navigationTransition(.zoom(sourceID: item.object.objectID, in: zoom))
+            }
+            .fullScreenCover(isPresented: $storyOpen) {
+                MomentStoryScreen(baby: baby, selection: $momentSelection)
+                    .navigationTransition(.zoom(sourceID: "moments-stage", in: zoom))
+            }
+            .onChange(of: baby.momentList.count) { old, new in
+                // Show a moment the parent just added.
+                guard new > old else { return }
+                momentSelection = baby.momentList.max { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }?.objectID
+            }
             .sheet(item: Binding(get: { cardMonth.map(MonthID.init) }, set: { cardMonth = $0?.month })) { id in
                 MonthCardSheet(baby: baby, month: id.month)
             }
@@ -151,11 +168,11 @@ struct MemoriesView: View {
                 .padding(.vertical, 10)
                 .card(padding: 22)
             } else {
-                ForEach(baby.momentList, id: \.objectID) { m in
-                    Button { editingMoment = ObjectSheet(m) } label: { MomentRow(moment: m, birth: baby.birth) }
-                        .buttonStyle(.pressable)
-                        .scrollDepth()
-                }
+                MomentStage(baby: baby, selection: $momentSelection,
+                            paused: storyOpen || albumMoment != nil || newMoment || state.selectedTab != .memories,
+                            zoom: zoom,
+                            openStory: { storyOpen = true },
+                            openAlbum: { albumMoment = ObjectSheet($0) })
             }
         }
     }
@@ -164,40 +181,6 @@ struct MemoriesView: View {
 private struct MonthID: Identifiable {
     let month: Int
     var id: Int { month }
-}
-
-// MARK: - Tiles & rows
-
-struct MomentRow: View {
-    @ObservedObject var moment: Moment
-    let birth: Date
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            if moment.photo != nil {
-                BabyPhoto(data: moment.photo, name: "", key: moment.cacheKey, size: 76, cornerRadius: 16)
-            } else {
-                IconBlob(icon: .word, tint: Palette.sky, size: 76)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(moment.date?.longText ?? "")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.ink)
-                Text(BabyAge.text(birthDate: birth, at: moment.date ?? .now))
-                    .font(.caption)
-                    .foregroundStyle(Palette.clay)
-                if let note = moment.note, !note.isEmpty {
-                    Text(note).font(.subheadline).foregroundStyle(Palette.ink.opacity(0.85)).lineLimit(3)
-                }
-                if let by = moment.createdBy, !by.isEmpty {
-                    Text(tr("Saved by \(by)", "حفظها \(by)")).font(.caption2).foregroundStyle(Palette.inkFaint)
-                }
-            }
-            Spacer(minLength: 0)
-            if moment.isFavorite { Image(systemName: "heart.fill").foregroundStyle(Palette.clay) }
-        }
-        .card(padding: 14)
-    }
 }
 
 // MARK: - Photo allowance
@@ -364,6 +347,18 @@ struct FirstEditor: View {
 
 // MARK: - Moment editor
 
+/// A photo or video waiting to be saved with a moment.
+struct MediaDraft: Identifiable {
+    let id = UUID()
+    let kind: MomentMediaKind
+    /// New media carries its data; media already saved keeps it in Core Data.
+    let data: Data?
+    /// The photo, or a video's poster frame — what the thumbnail shows.
+    let still: Data?
+    let duration: Double
+    let existing: MomentMedia?
+}
+
 struct MomentEditor: View {
     @ObservedObject var baby: Baby
     let existing: Moment?
@@ -371,30 +366,43 @@ struct MomentEditor: View {
     @Environment(AppState.self) private var state
     @Environment(PlusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var photo: Data?
+    @State private var drafts: [MediaDraft] = []
+    @State private var picks: [PhotosPickerItem] = []
+    @State private var importing = 0
     @State private var date = Date.now
     @State private var note = ""
     @State private var favorite = false
     @State private var loaded = false
 
+    /// Plus: up to 10 photos and videos in one moment. Free: one photo.
+    static let plusLimit = 10
+    private var limit: Int { store.isPremium ? Self.plusLimit : 1 }
+    private var allowed: Bool {
+        !drafts.isEmpty || existing?.photo != nil || PhotoAllowance.canAddPhoto(baby: baby, isPremium: store.isPremium)
+    }
+    private var room: Int { max(0, limit - drafts.count - importing) }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    let allowed = photo != nil || PhotoAllowance.canAddPhoto(baby: baby, isPremium: store.isPremium)
-                    if let image = photo.flatMap(UIImage.init(data:)) {
-                        Image(uiImage: image).resizable().scaledToFill()
-                            .frame(height: 240).frame(maxWidth: .infinity).clipped()
-                            .listRowInsets(EdgeInsets())
+                    mediaStrip
+                    if allowed && room > 0 {
+                        PhotosPicker(selection: $picks, maxSelectionCount: room, selectionBehavior: .ordered,
+                                     matching: store.isPremium ? .any(of: [.images, .videos]) : .images,
+                                     photoLibrary: .shared()) {
+                            Label(addTitle, systemImage: store.isPremium ? "photo.badge.plus" : "camera")
+                        }
                     }
-                    if allowed {
-                        PhotoPickerButton(data: $photo) {
-                            Label(photo == nil ? tr("Add a photo", "أضف صورة") : tr("Change photo", "تغيير الصورة"), systemImage: "camera")
-                        }
-                    } else {
+                    if !store.isPremium && (!drafts.isEmpty || !allowed) {
                         Button { state.paywallReason = .memories } label: {
-                            Label(tr("Unlimited photos with Plus", "صور بلا حدود مع بلس"), systemImage: "lock.fill")
+                            Label(tr("More photos and videos with Plus", "صور وفيديوهات أكثر مع بلس"), systemImage: "lock.fill")
                         }
+                    }
+                } footer: {
+                    if store.isPremium {
+                        Text(tr("Up to 10 photos or videos. The first one is the cover; a video keeps its first minute.",
+                                "حتى 10 صور أو فيديوهات. الأولى هي الغلاف، ويُحفظ أول دقيقة من الفيديو."))
                     }
                 }
                 Section {
@@ -409,6 +417,7 @@ struct MomentEditor: View {
                     Section {
                         Button(tr("Delete moment", "حذف اللحظة"), role: .destructive) {
                             Persistence.shared.delete(existing)
+                            baby.objectWillChange.send()
                             dismiss()
                         }
                     }
@@ -420,19 +429,103 @@ struct MomentEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel", "إلغاء")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(tr("Save", "حفظ")) { save() }
-                        .disabled(photo == nil && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(importing > 0 || (drafts.isEmpty && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                 }
             }
-            .onAppear {
-                guard !loaded, let existing else { return }
-                loaded = true
-                photo = existing.photo
-                date = existing.date ?? .now
-                note = existing.note ?? ""
-                favorite = existing.isFavorite
-            }
+            .onChange(of: picks) { _, items in importPicks(items) }
+            .onAppear(perform: load)
         }
         .paywallHost()
+    }
+
+    private var addTitle: String {
+        if store.isPremium {
+            return drafts.isEmpty ? tr("Add photos or videos", "أضف صورًا أو فيديوهات") : tr("Add more", "أضف المزيد")
+        }
+        return tr("Add a photo", "أضف صورة")
+    }
+
+    @ViewBuilder
+    private var mediaStrip: some View {
+        if !drafts.isEmpty || importing > 0 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(drafts) { draft in
+                        DraftThumb(draft: draft, isCover: draft.id == drafts.first?.id) {
+                            withAnimation(Motion.snappy) { drafts.removeAll { $0.id == draft.id } }
+                        } makeCover: {
+                            guard let i = drafts.firstIndex(where: { $0.id == draft.id }) else { return }
+                            withAnimation(Motion.snappy) { drafts.insert(drafts.remove(at: i), at: 0) }
+                        }
+                    }
+                    ForEach(0..<importing, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Palette.sunken)
+                            .frame(width: 96, height: 128)
+                            .overlay {
+                                VStack(spacing: 6) {
+                                    ProgressView()
+                                    Text(tr("Preparing", "جارٍ التجهيز")).font(.caption2).foregroundStyle(Palette.inkSoft)
+                                }
+                            }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+        }
+    }
+
+    private func load() {
+        guard !loaded, let existing else { return }
+        loaded = true
+        date = existing.date ?? .now
+        note = existing.note ?? ""
+        favorite = existing.isFavorite
+        let list = existing.mediaList
+        if list.isEmpty {
+            if let photo = existing.photo {
+                drafts = [MediaDraft(kind: .photo, data: photo, still: photo, duration: 0, existing: nil)]
+            }
+        } else {
+            drafts = list.map { m in
+                let kind = MomentMediaKind(rawValue: m.kind ?? "") ?? .photo
+                return MediaDraft(kind: kind, data: nil, still: kind == .video ? m.poster : m.data, duration: m.duration, existing: m)
+            }
+        }
+    }
+
+    private func importPicks(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        picks = []
+        importing += items.count
+        Task { @MainActor in
+            for item in items {
+                if let draft = await Self.draft(from: item) {
+                    withAnimation(Motion.snappy) {
+                        if draft.kind == .video {
+                            // A video leads the moment: it's what plays first.
+                            let firstPhoto = drafts.firstIndex { $0.kind == .photo } ?? drafts.count
+                            drafts.insert(draft, at: firstPhoto)
+                        } else {
+                            drafts.append(draft)
+                        }
+                    }
+                }
+                importing -= 1
+            }
+        }
+    }
+
+    private static func draft(from item: PhotosPickerItem) async -> MediaDraft? {
+        if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+            guard let movie = try? await item.loadTransferable(type: PickedMovie.self),
+                  let prepared = try? await VideoTools.prepare(url: movie.url) else { return nil }
+            return MediaDraft(kind: .video, data: prepared.data, still: prepared.poster, duration: prepared.duration, existing: nil)
+        }
+        guard let raw = try? await item.loadTransferable(type: Data.self),
+              let jpeg = ImageTools.jpeg(raw, maxSide: 1800) else { return nil }
+        return MediaDraft(kind: .photo, data: jpeg, still: jpeg, duration: 0, existing: nil)
     }
 
     private func save() {
@@ -444,7 +537,36 @@ struct MomentEditor: View {
             m.createdBy = state.displayAuthor
             m.baby = baby
         }
-        m.photo = photo
+
+        // Media: drop what was removed, add what's new, keep the chosen order.
+        let kept = Set(drafts.compactMap { $0.existing?.objectID })
+        for old in m.mediaList where !kept.contains(old.objectID) { p.viewContext.delete(old) }
+        let singleNewPhoto = drafts.count == 1 && drafts[0].kind == .photo && drafts[0].existing == nil
+        if !singleNewPhoto {
+            for (i, draft) in drafts.enumerated() {
+                let media: MomentMedia
+                if let saved = draft.existing {
+                    media = saved
+                } else {
+                    media = p.make(MomentMedia.self, for: baby)
+                    media.uuid = UUID()
+                    media.createdAt = .now
+                    media.kind = draft.kind.rawValue
+                    media.data = draft.data
+                    media.poster = draft.kind == .video ? draft.still : nil
+                    media.duration = draft.duration
+                    media.moment = m
+                }
+                media.order = Int16(i)
+            }
+        }
+        // The cover: the moment's own photo, used by thumbnails, widgets and posters.
+        if let still = drafts.first?.still {
+            m.photo = singleNewPhoto ? still : (ImageTools.jpeg(still, maxSide: 1400) ?? still)
+        } else {
+            m.photo = nil
+        }
+
         m.date = date
         m.note = note.isEmpty ? nil : note
         m.isFavorite = favorite
@@ -452,6 +574,56 @@ struct MomentEditor: View {
         baby.objectWillChange.send()
         WidgetBridge.update(baby: baby, isPremium: store.isPremium)
         dismiss()
+    }
+}
+
+private struct DraftThumb: View {
+    let draft: MediaDraft
+    let isCover: Bool
+    let remove: () -> Void
+    let makeCover: () -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 96, height: 128)
+            .overlay {
+                if let image = ImageTools.thumbnail(for: draft.still, key: draft.id.uuidString, maxSide: 320) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Palette.sunken
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 4) {
+                    if draft.kind == .video {
+                        Image(systemName: "play.fill")
+                        Text(String(format: "%d:%02d", Int(draft.duration) / 60, Int(draft.duration) % 60))
+                    }
+                    if isCover { Text(tr("Cover", "الغلاف")) }
+                }
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.45), radius: 3)
+                .padding(7)
+            }
+            .overlay(alignment: .topTrailing) {
+                Button(action: remove) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.45))
+                }
+                .buttonStyle(.plain)
+                .padding(4)
+                .accessibilityLabel(tr("Remove", "إزالة"))
+            }
+            .contextMenu {
+                if !isCover {
+                    Button(action: makeCover) { Label(tr("Make cover", "اجعلها الغلاف"), systemImage: "star") }
+                }
+                Button(role: .destructive, action: remove) { Label(tr("Remove", "إزالة"), systemImage: "trash") }
+            }
     }
 }
 

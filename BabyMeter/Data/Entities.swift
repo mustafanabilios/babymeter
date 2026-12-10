@@ -66,6 +66,20 @@ public class Moment: NSManagedObject {
     @NSManaged public var createdBy: String?
     @NSManaged public var createdAt: Date?
     @NSManaged public var baby: Baby?
+    @NSManaged public var media: NSSet?
+}
+
+/// One photo or video attached to a moment. The moment's own `photo` stays as its cover.
+@objc(MomentMedia)
+public class MomentMedia: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var kind: String?
+    @NSManaged public var data: Data?
+    @NSManaged public var poster: Data?
+    @NSManaged public var duration: Double
+    @NSManaged public var order: Int16
+    @NSManaged public var createdAt: Date?
+    @NSManaged public var moment: Moment?
 }
 
 @objc(GrowthEntry)

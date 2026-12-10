@@ -126,6 +126,32 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
+    RECORD TYPE CD_MomentMedia (
+        "___createTime"              TIMESTAMP,
+        "___createdBy"               REFERENCE,
+        "___etag"                    STRING,
+        "___modTime"                 TIMESTAMP,
+        "___modifiedBy"              REFERENCE,
+        "___recordID"                REFERENCE QUERYABLE,
+        CD_createdAt                 TIMESTAMP,
+        CD_data                      BYTES,
+        CD_data_ckAsset              ASSET,
+        CD_duration                  DOUBLE,
+        CD_entityName                STRING,
+        CD_kind                      STRING,
+        CD_kind_ckAsset              ASSET,
+        CD_moment                    STRING,
+        CD_moveReceipt               BYTES,
+        CD_moveReceipt_ckAsset       ASSET,
+        CD_order                     INT64,
+        CD_poster                    BYTES,
+        CD_poster_ckAsset            ASSET,
+        CD_uuid                      STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
     RECORD TYPE CD_Moment (
         "___createTime"              TIMESTAMP,
         "___createdBy"               REFERENCE,

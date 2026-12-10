@@ -67,7 +67,9 @@ struct PosterContent {
         }
         for moment in baby.momentList {
             if images.count >= 90 { break }
-            if let img = ImageTools.thumbnail(for: moment.photo, key: moment.cacheKey, maxSide: 700) { images.append(img) }
+            for item in moment.storyItems {
+                if let img = item.image(maxSide: 700) { images.append(img) }
+            }
         }
         if let img = ImageTools.thumbnail(for: baby.photo, key: baby.cacheKey, maxSide: 700) { images.append(img) }
         photos = images
