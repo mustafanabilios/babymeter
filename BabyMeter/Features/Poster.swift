@@ -522,14 +522,24 @@ struct PosterSheet: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
             } else if let rendered {
-                let image = Image(uiImage: rendered)
-                ShareLink(item: image, preview: SharePreview(tr("\(baby.displayName)'s Firsts", "أوائل \(baby.displayName)"), image: image)) {
+                Button {
+                    ShareSheet.present([rendered]) { done in
+                        if done { ReviewPrompt.shared.happyMoment(weight: 2, after: 1.2) }
+                    }
+                } label: {
                     Label(tr("Share or print", "شارك أو اطبع"), systemImage: "square.and.arrow.up")
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 Button {
+                    shareStory(rendered)
+                } label: {
+                    Label(tr("Share to Stories", "شارك في الستوري"), systemImage: "rectangle.portrait.on.rectangle.portrait.angled")
+                }
+                .buttonStyle(SoftButtonStyle())
+                Button {
                     UIImageWriteToSavedPhotosAlbum(rendered, nil, nil, nil)
                     savedToPhotos = true
+                    ReviewPrompt.shared.happyMoment(weight: 2, after: 1.6)
                 } label: {
                     Label(savedToPhotos ? tr("Saved to Photos", "حُفظ في الصور") : tr("Save to Photos", "احفظ في الصور"),
                           systemImage: savedToPhotos ? "checkmark" : "arrow.down.to.line")
@@ -550,6 +560,22 @@ struct PosterSheet: View {
         }
     }
 
+    /// A 9:16 card (1080 × 1920) built around the poster, sized for Instagram, WhatsApp and Snapchat stories.
+    @MainActor
+    private func shareStory(_ poster: UIImage) {
+        let card = PosterStoryCard(poster: poster, name: baby.displayName, age: baby.age.text)
+            .environment(\.layoutDirection, state.layoutDirection)
+            .environment(\.locale, L10n.locale)
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        renderer.proposedSize = ProposedViewSize(width: 360, height: 640)
+        guard let image = renderer.uiImage else { return }
+        ShareSheet.present([image]) { done in
+            if done { ReviewPrompt.shared.happyMoment(weight: 2, after: 1.2) }
+        }
+    }
+
     @MainActor
     private func render() {
         let content = self.content ?? PosterContent(baby: baby)
@@ -562,5 +588,59 @@ struct PosterSheet: View {
         renderer.scale = PosterCanvas.scale
         renderer.proposedSize = ProposedViewSize(PosterCanvas.size)
         withAnimation(Motion.gentle) { rendered = renderer.uiImage }
+    }
+}
+
+
+// MARK: - Story card
+
+/// The poster on a soft 9:16 background, with the baby's name and a small BabyMeter line.
+struct PosterStoryCard: View {
+    let poster: UIImage
+    let name: String
+    let age: String
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Palette.linen, Palette.claySoft], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: 0) {
+                Text(tr("THE FIRST YEAR", "السنة الأولى"))
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(L10n.isArabic ? 0 : 2.4)
+                    .foregroundStyle(Palette.clay)
+                    .padding(.top, 54)
+                Text(tr("\(name)'s firsts", "أوائل \(name)"))
+                    .font(.serifSize(30))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 24)
+                Text(age)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.inkSoft)
+                    .padding(.top, 4)
+                Spacer(minLength: 18)
+                Image(uiImage: poster)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 272)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .shadow(color: Palette.ink.opacity(0.22), radius: 22, y: 14)
+                    .rotationEffect(.degrees(L10n.isArabic ? 1.6 : -1.6))
+                Spacer(minLength: 18)
+                HStack(spacing: 6) {
+                    Image(systemName: "heart.fill").font(.system(size: 9))
+                    Text(tr("Made with BabyMeter", "صُنع بـ BabyMeter"))
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(Palette.inkSoft)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(.white.opacity(0.7), in: Capsule())
+                .padding(.bottom, 62)
+            }
+        }
+        .frame(width: 360, height: 640)
     }
 }

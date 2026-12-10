@@ -87,6 +87,7 @@ struct RootView: View {
         }
         .overlay(alignment: .top) { CelebrationOverlay() }
         .tint(Palette.clay)
+        .reviewPromptHost()
         .environment(\.locale, L10n.locale)
         .environment(\.layoutDirection, state.layoutDirection)
         .id(state.languageVersion)

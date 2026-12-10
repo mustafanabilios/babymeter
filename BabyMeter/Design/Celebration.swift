@@ -109,6 +109,7 @@ final class Celebrations {
             let moment = Moment(title: title, subtitle: subtitle, icon: icon, big: big)
             withAnimation(Motion.bouncy) { banner = moment }
             Haptics.celebrate()
+            ReviewPrompt.shared.happyMoment(after: big ? 5.2 : 4.2)
             try? await Task.sleep(for: .seconds(big ? 4.4 : 3.4))
             if banner?.id == moment.id { withAnimation(Motion.gentle) { banner = nil } }
             try? await Task.sleep(for: .seconds(0.5))
