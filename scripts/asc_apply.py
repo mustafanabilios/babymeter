@@ -122,6 +122,9 @@ for loc, v in L["locales"].items():
     if not r:
         fail(f"version copy {loc}")
 current = vlocs()
+if os.environ.get("ONLY") == "copy":
+    note("copy only: done. Nothing was submitted for review.")
+    sys.exit(1 if problems else 0)
 
 # ---------------------------------------------------------------- asset library uploads
 LIB = get(f"/v1/apps/{AID}/assetLibrary")["data"]["id"]
