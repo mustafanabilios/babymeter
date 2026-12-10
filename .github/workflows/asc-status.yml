@@ -1,7 +1,7 @@
 name: TestFlight status
 
-# Hands one build to the internal tester group (App Store Connect Users) by hand.
-# Internal testing only: nothing is submitted for review and external groups are never touched.
+# App Store Connect helper runs (listing report, metadata and asset uploads, tester hand-off).
+# Never submits anything for App Review.
 on:
   workflow_dispatch:
   push:
@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      BUILD: "107"
+      TASK: listing
       APP_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -20,5 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install --quiet pyjwt cryptography requests
-      - name: Add the build to internal testers
-        run: python3 scripts/asc_internal_testers.py "$BUILD"
+      - name: Run
+        working-directory: scripts
+        run: python3 "asc_$TASK.py"
