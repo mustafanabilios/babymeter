@@ -24,6 +24,61 @@ enum PlanKind: String, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Paywall A/B test
+
+/// Two different paywalls, shown 50/50 and kept per install:
+/// • A "Keepsake": personal, emotional, yearly plan with a free trial (current prices).
+/// • B "Simple": Free vs Plus table, one lower-priced yearly plan, no trial.
+/// The shown variant is written to RevenueCat as the subscriber attribute `paywall_variant`,
+/// so conversions can be compared per variant in RevenueCat → Customers.
+enum PaywallVariant: String, CaseIterable {
+    case keepsake = "A"
+    case simple = "B"
+
+    var title: String {
+        switch self {
+        case .keepsake: tr("A · Keepsake", "A · الذكريات")
+        case .simple: tr("B · Simple", "B · البسيط")
+        }
+    }
+}
+
+enum PaywallExperiment {
+    private static let key = "paywall.variant"
+    private static let forcedKey = "paywall.forced"
+
+    static var variant: PaywallVariant {
+        let d = UserDefaults.standard
+        if let forced = d.string(forKey: forcedKey).flatMap(PaywallVariant.init(rawValue:)) { return forced }
+        if let saved = d.string(forKey: key).flatMap(PaywallVariant.init(rawValue:)) { return saved }
+        let picked: PaywallVariant = Bool.random() ? .keepsake : .simple
+        d.set(picked.rawValue, forKey: key)
+        return picked
+    }
+
+    /// TestFlight / sandbox only: lets testers see either paywall.
+    static var forced: PaywallVariant? {
+        get { UserDefaults.standard.string(forKey: forcedKey).flatMap(PaywallVariant.init(rawValue:)) }
+        set { UserDefaults.standard.set(newValue?.rawValue, forKey: forcedKey) }
+    }
+
+    static var isTestBuild: Bool { Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" }
+
+    static func recordShown(_ shown: PaywallVariant, reason: String) {
+        Purchases.shared.attribution.setAttributes([
+            "paywall_variant": shown.rawValue,
+            "paywall_last_reason": reason,
+        ])
+    }
+
+    static func recordPurchase(_ shown: PaywallVariant, product: String) {
+        Purchases.shared.attribution.setAttributes([
+            "paywall_converted": shown.rawValue,
+            "paywall_product": product,
+        ])
+    }
+}
+
 /// RevenueCat-backed purchases. Existing product IDs and the "premium" entitlement are kept,
 /// so everyone who already bought BabyMeter keeps their access.
 @MainActor
@@ -33,6 +88,9 @@ final class PlusStore: NSObject, PurchasesDelegate {
 
     private(set) var isPremium = UserDefaults.standard.bool(forKey: "cachedPremium")
     private(set) var packages: [PlanKind: Package] = [:]
+    /// The lower-priced yearly plan used by paywall B. Bought directly from StoreKit through RevenueCat.
+    private(set) var liteProduct: StoreProduct?
+    static let liteProductID = "premium_annual_lite"
     private(set) var trialEligible: [PlanKind: Bool] = [:]
     private(set) var isTrialActive = false
     private(set) var activeProductID: String?
@@ -74,6 +132,9 @@ final class PlusStore: NSObject, PurchasesDelegate {
                 }
             }
             packages = found
+            if liteProduct == nil {
+                liteProduct = await Purchases.shared.products([PlusStore.liteProductID]).first
+            }
             let ids = [PlanKind.annual, .monthly].compactMap { found[$0]?.storeProduct.productIdentifier }
             if !ids.isEmpty {
                 let result = await Purchases.shared.checkTrialOrIntroDiscountEligibility(productIdentifiers: ids)
@@ -111,6 +172,35 @@ final class PlusStore: NSObject, PurchasesDelegate {
         }
     }
 
+    /// Buys the lower-priced yearly plan (paywall B).
+    func purchaseLite() async -> Bool {
+        guard let product = liteProduct else {
+            errorMessage = tr("This plan isn't available right now.", "هذه الخطة غير متاحة الآن.")
+            return false
+        }
+        isPurchasing = true
+        errorMessage = nil
+        defer { isPurchasing = false }
+        do {
+            let result = try await Purchases.shared.purchase(product: product)
+            if result.userCancelled { return false }
+            apply(result.customerInfo)
+            return isPremium
+        } catch {
+            errorMessage = tr("The purchase didn't go through. Nothing was charged.", "لم تكتمل عملية الشراء. لم يتم خصم أي مبلغ.")
+            return false
+        }
+    }
+
+    var litePerMonth: String? {
+        guard let product = liteProduct else { return nil }
+        let monthly = (product.price as NSDecimalNumber).doubleValue / 12
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.locale = product.priceFormatter?.locale ?? .current
+        return formatter.string(from: NSNumber(value: monthly))
+    }
+
     func restore() async -> Bool {
         isPurchasing = true
         defer { isPurchasing = false }
@@ -130,9 +220,11 @@ final class PlusStore: NSObject, PurchasesDelegate {
 
     private func apply(_ info: CustomerInfo) {
         let entitlement = info.entitlements[AppConfig.entitlementID]
-        isPremium = entitlement?.isActive == true
+        // The lite plan also unlocks Plus, even before it's attached to the entitlement in RevenueCat.
+        let hasLite = info.activeSubscriptions.contains(PlusStore.liteProductID)
+        isPremium = entitlement?.isActive == true || hasLite
         UserDefaults.standard.set(isPremium, forKey: "cachedPremium")
-        activeProductID = isPremium ? entitlement?.productIdentifier : nil
+        activeProductID = entitlement?.isActive == true ? entitlement?.productIdentifier : (hasLite ? PlusStore.liteProductID : nil)
         expirationDate = entitlement?.expirationDate
         isTrialActive = isPremium && entitlement?.periodType == .trial
     }
@@ -179,6 +271,7 @@ final class PlusStore: NSObject, PurchasesDelegate {
         if activeProductID == PlanKind.lifetime.productID { return tr("Plus · Lifetime", "بلس · مدى الحياة") }
         if isTrialActive { return tr("Plus · Free trial", "بلس · تجربة مجانية") }
         if activeProductID == PlanKind.monthly.productID { return tr("Plus · Monthly", "بلس · شهري") }
+        if activeProductID == PlusStore.liteProductID { return tr("Plus · Yearly", "بلس · سنوي") }
         return tr("Plus · Yearly", "بلس · سنوي")
     }
 

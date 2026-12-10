@@ -111,6 +111,8 @@ final class AppState {
 
     // Navigation
     var selectedTab: MainTab = .today
+    /// Set when this parent just accepted a family invite (shows a welcome note).
+    var justJoinedFamily = false
     var paywallReason: PaywallReason?
     var openArticleID: String?
     var showSettings = false

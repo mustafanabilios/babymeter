@@ -32,6 +32,7 @@ struct TodayView: View {
                         thisWeek.reveal(2).scrollDepth()
                         if showsBasics { DailyBasicsCard(baby: baby).reveal(3).scrollDepth() }
                     }
+                    tryToday.reveal(4).scrollDepth()
                     if state.concerns.contains(Concern.memories.rawValue) {
                         firstPrompt.reveal(4).scrollDepth()
                         milestonesCard.reveal(5).scrollDepth()
@@ -42,7 +43,6 @@ struct TodayView: View {
                     tipOfTheDay.reveal(6).scrollDepth()
                     normalNow.reveal(7)
                     countdown.reveal(8).scrollDepth()
-                    tryToday.reveal(9).scrollDepth()
                     disclaimer
                 }
                 .padding(.horizontal, Metrics.pad)
@@ -427,24 +427,7 @@ struct TodayView: View {
 
     // MARK: Try today
 
-    @ViewBuilder
-    private var tryToday: some View {
-        let options = Milestones.activities(near: age.developmentalMonths)
-        if !options.isEmpty {
-            let activity = options[age.days % options.count]
-            VStack(alignment: .leading, spacing: 10) {
-                Eyebrow(text: tr("Try today", "جرّب اليوم"), tint: Palette.sage)
-                Text(activity.title.text)
-                    .font(.serif(.title3))
-                    .foregroundStyle(Palette.ink)
-                Text(activity.how.text)
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.ink.opacity(0.85))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .card(padding: 20, fill: Palette.sageSoft.opacity(0.7))
-        }
-    }
+    private var tryToday: some View { TryTodayCard(baby: baby) }
 
     private var disclaimer: some View {
         Text(tr("BabyMeter offers general information based on CDC, AAP and WHO guidance. It is not a diagnosis. Trust your instincts and talk to your baby's doctor about any concern.",

@@ -3,6 +3,7 @@ import Combine
 import CoreData
 import CloudKit
 import RevenueCat
+import UserNotifications
 
 @main
 struct BabyMeterApp: App {
@@ -33,7 +34,33 @@ struct BabyMeterApp: App {
 
 // MARK: - CloudKit share acceptance
 
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // CloudKit wakes the app with silent pushes when the partner changes something.
+        application.registerForRemoteNotifications()
+        UNUserNotificationCenter.current().delegate = self
+        FamilyActivity.shared.start()
+        Task { @MainActor in SyncStatus.shared.start() }
+        return true
+    }
+
+    // Family updates show as a banner even while the app is open.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    // Tapping a family update opens that baby's memories.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        let uri = info["babyURI"] as? String
+        let tab = info["tab"] as? String
+        await MainActor.run {
+            if let uri { AppState.shared.selectedBabyURI = uri }
+            if tab == "memories" { AppState.shared.selectedTab = .memories }
+        }
+    }
+
     func application(_ application: UIApplication,
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
@@ -97,9 +124,22 @@ struct RootView: View {
             Task { await refreshAll() }
         }
         .onChange(of: store.isPremium) { _, _ in WidgetBridge.update(baby: activeBaby, isPremium: store.isPremium) }
-        .onReceive(NotificationCenter.default.publisher(for: .babyMeterShareAccepted)) { _ in
-            Task { await refreshAll() }
+        .onReceive(NotificationCenter.default.publisher(for: .babyMeterShareAccepted)) { note in
+            Task {
+                await refreshAll()
+                if note.object != nil {
+                    state.justJoinedFamily = true
+                    _ = await Reminders.requestPermission()
+                }
+            }
         }
+        .onChange(of: babies.count) { old, new in
+            // A baby shared with us just arrived: show it.
+            guard new > old, state.justJoinedFamily,
+                  let joined = babies.last(where: { Persistence.shared.isParticipant($0) }) else { return }
+            state.selectedBabyURI = joined.objectID.uriRepresentation().absoluteString
+        }
+        .task(id: state.displayAuthor) { FamilyActivity.myAuthor = state.displayAuthor }
         .onOpenURL { url in
             guard url.scheme == "babymeter" else { return }
             switch url.host {

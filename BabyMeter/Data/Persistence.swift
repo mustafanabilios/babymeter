@@ -138,22 +138,52 @@ final class Persistence {
         container.canUpdateRecord(forManagedObjectWith: object.objectID)
     }
 
-    func shareBaby(_ baby: Baby) async throws -> (CKShare, CKContainer) {
-        if let share = existingShare(for: baby) { return (share, ckContainer) }
-        let (_, share, ck) = try await container.share([baby], to: nil)
-        share[CKShare.SystemFieldKey.title] = baby.displayName as CKRecordValue
-        if let data = baby.photo.flatMap({ ImageTools.jpeg($0, maxSide: 300) }) {
-            share[CKShare.SystemFieldKey.thumbnailImageData] = data as CKRecordValue
+    /// Creates (or repairs) the family share for a baby and returns its invite link.
+    ///
+    /// The share is link-based: anyone the parent sends the link to (by WhatsApp, Messages, email)
+    /// can join with their own iCloud account and add memories too. The title and photo are saved
+    /// on the share itself, so the invite never shows up as an empty, untitled item.
+    func shareBaby(_ baby: Baby, inviter: String) async throws -> (CKShare, CKContainer) {
+        var share: CKShare
+        if let existing = existingShare(for: baby) {
+            share = existing
+        } else {
+            let (_, created, _) = try await container.share([baby], to: nil)
+            share = created
         }
-        return (share, ck)
+        guard let store = privateStore else { return (share, ckContainer) }
+        let title = tr("\(baby.displayName) on BabyMeter", "\(baby.displayName) على بيبي ميتر")
+        let needsUpdate = share.publicPermission != .readWrite
+            || (share[CKShare.SystemFieldKey.title] as? String) != title
+            || share[CKShare.SystemFieldKey.thumbnailImageData] == nil
+        if needsUpdate {
+            share.publicPermission = .readWrite
+            share[CKShare.SystemFieldKey.title] = title as CKRecordValue
+            share[CKShare.SystemFieldKey.shareType] = "com.superapp.babymeter.baby" as CKRecordValue
+            if let data = baby.photo.flatMap({ ImageTools.jpeg($0, maxSide: 300) }) {
+                share[CKShare.SystemFieldKey.thumbnailImageData] = data as CKRecordValue
+            }
+            share = try await container.persistUpdatedShare(share, in: store)
+        }
+        UserDefaults.standard.set(inviter, forKey: "family.inviter")
+        return (share, ckContainer)
+    }
+
+    /// Ends sharing for a baby the owner shared. The owner keeps every memory; partners lose access.
+    func stopSharing(_ baby: Baby) async throws {
+        guard let share = existingShare(for: baby) else { return }
+        _ = try await ckContainer.privateCloudDatabase.deleteRecord(withID: share.recordID)
     }
 
     func acceptShare(_ metadata: CKShare.Metadata) {
         guard let sharedStore else { return }
         container.acceptShareInvitations(from: [metadata], into: sharedStore) { _, error in
             if let error { print("Accepting share failed: \(error)") }
-            DispatchQueue.main.async {
-                NotificationCenter.default.post(name: .babyMeterShareAccepted, object: nil)
+            let message = error.map(SyncStatus.describe)
+            let joinedZone: String? = error == nil ? metadata.share.recordID.zoneID.zoneName : nil
+            Task { @MainActor in
+                SyncStatus.shared.lastShareError = message
+                NotificationCenter.default.post(name: .babyMeterShareAccepted, object: joinedZone)
             }
         }
     }

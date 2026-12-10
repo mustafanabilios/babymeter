@@ -21,6 +21,8 @@ struct SettingsView: View {
     @State private var addingBaby = false
     @State private var confirmDelete = false
     @State private var showOfferCode = false
+    @State private var confirmStopSharing = false
+    @State private var notificationsOn: Bool?
 
     private let persistence = Persistence.shared
 
@@ -65,9 +67,20 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button(tr("Done", "تم")) { dismiss() } }
             }
             .task {
-                share = persistence.existingShare(for: baby)
+                await refreshShare()
+                notificationsOn = await Reminders.isAuthorized()
                 let status = try? await persistence.ckContainer.accountStatus()
                 iCloudAvailable = status == .available
+            }
+            .confirmationDialog(tr("Stop sharing \(baby.displayName)?", "إيقاف مشاركة \(baby.displayName)؟"), isPresented: $confirmStopSharing, titleVisibility: .visible) {
+                Button(tr("Stop sharing", "إيقاف المشاركة"), role: .destructive) {
+                    Task {
+                        do { try await persistence.stopSharing(baby); share = nil }
+                        catch { shareError = SyncStatus.describe(error) }
+                    }
+                }
+            } message: {
+                Text(tr("You keep every memory. Your partner loses access.", "تحتفظ بكل الذكريات، ويفقد شريكك الوصول."))
             }
             .paywallHost()
             .sheet(item: $editingBaby) { item in BabyProfileEditor(baby: item.object) }
@@ -132,41 +145,120 @@ struct SettingsView: View {
     private var familySection: some View {
         Section {
             if persistence.isParticipant(baby) {
-                Label(tr("\(baby.displayName) is shared with you", "\(baby.displayName) مُشارك معك"), systemImage: "person.2.fill")
-                    .foregroundStyle(Palette.sage)
+                participantRows
+            } else if let share, share.publicPermission != .none || share.participants.count > 1 {
+                ownerSharedRows(share)
             } else {
-                if let share {
-                    ForEach(share.participants.filter { $0.role != .owner }, id: \.self) { participant in
-                        HStack {
-                            Image(systemName: "person.crop.circle").foregroundStyle(Palette.clay)
-                            Text(participantName(participant))
-                            Spacer()
-                            Text(participant.acceptanceStatus == .accepted ? tr("Joined", "انضم") : tr("Invited", "تمت الدعوة"))
-                                .font(.footnote)
-                                .foregroundStyle(participant.acceptanceStatus == .accepted ? Palette.sage : Palette.inkSoft)
-                        }
-                    }
-                }
-                Button {
-                    state.requirePlus(.sharing, isPremium: store.isPremium) { Task { await openSharing() } }
-                } label: {
-                    HStack {
-                        Label(share == nil ? tr("Invite your partner", "ادعُ شريكك") : tr("Manage sharing", "إدارة المشاركة"),
-                              systemImage: "person.badge.plus")
-                        Spacer()
-                        if isPreparingShare { ProgressView() } else if !store.isPremium { PlusBadge() }
-                    }
-                }
-                .disabled(isPreparingShare || iCloudAvailable == false)
-                if let shareError {
-                    Text(shareError).font(.footnote).foregroundStyle(Palette.alert)
-                }
+                inviteRow
             }
+            if let shareError {
+                Text(shareError).font(.footnote).foregroundStyle(Palette.alert)
+            }
+            syncRow
         } header: {
             Text(tr("Family", "العائلة"))
         } footer: {
-            Text(tr("Send an invite by Messages, WhatsApp or email. Both of you see and add the same firsts, moments and milestones — privately through iCloud.",
-                    "أرسل الدعوة عبر الرسائل أو واتساب أو البريد. ستريان وتضيفان نفس الأوائل واللحظات والمهارات — بخصوصية عبر iCloud."))
+            Text(tr("Send the link by WhatsApp, Messages or email. Whoever opens it joins \(baby.displayName)'s timeline with their own iCloud: you both see and add the same moments, firsts and milestones, and each of you gets a notification when the other adds something.",
+                    "أرسل الرابط عبر واتساب أو الرسائل أو البريد. من يفتحه ينضم إلى يوميات \(baby.displayName) بحساب iCloud الخاص به: تريان وتضيفان نفس اللحظات والأوائل والمهارات، ويصل لكل منكما إشعار عندما يضيف الآخر شيئًا."))
+        }
+    }
+
+    private var inviteRow: some View {
+        Button {
+            state.requirePlus(.sharing, isPremium: store.isPremium) { Task { await invite() } }
+        } label: {
+            HStack(spacing: 14) {
+                IconBlob(icon: .social, tint: Palette.clay, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Invite your partner", "ادعُ شريكك")).font(.headline).foregroundStyle(Palette.ink)
+                    Text(tr("One link. They join in a tap.", "رابط واحد، وينضم بلمسة.")).font(.footnote).foregroundStyle(Palette.inkSoft)
+                }
+                Spacer()
+                if isPreparingShare { ProgressView() } else if !store.isPremium { PlusBadge() }
+            }
+        }
+        .disabled(isPreparingShare || iCloudAvailable == false)
+    }
+
+    @ViewBuilder
+    private func ownerSharedRows(_ share: CKShare) -> some View {
+        let others = share.participants.filter { $0.role != .owner && $0.acceptanceStatus != .removed }
+        if others.isEmpty {
+            HStack(spacing: 12) {
+                Image(systemName: "hourglass").foregroundStyle(Palette.butter)
+                Text(tr("Waiting for your partner to open the link", "بانتظار أن يفتح شريكك الرابط"))
+                    .font(.subheadline).foregroundStyle(Palette.inkSoft)
+            }
+        }
+        ForEach(others, id: \.self) { participant in
+            HStack(spacing: 12) {
+                Image(systemName: "person.crop.circle.fill").font(.title2).foregroundStyle(Palette.clay)
+                Text(participantName(participant))
+                Spacer()
+                Text(participant.acceptanceStatus == .accepted ? tr("Joined", "انضم") : tr("Invited", "تمت الدعوة"))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(participant.acceptanceStatus == .accepted ? Palette.sage : Palette.inkSoft)
+            }
+        }
+        Button {
+            Task { await invite() }
+        } label: {
+            HStack {
+                Label(tr("Send the invite link", "أرسل رابط الدعوة"), systemImage: "link")
+                Spacer()
+                if isPreparingShare { ProgressView() }
+            }
+        }
+        .disabled(isPreparingShare)
+        notificationsRow
+        Button(tr("Stop sharing", "إيقاف المشاركة"), role: .destructive) { confirmStopSharing = true }
+    }
+
+    @ViewBuilder
+    private var participantRows: some View {
+        HStack(spacing: 14) {
+            IconBlob(icon: .social, tint: Palette.sage, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("You're part of \(baby.displayName)'s family", "أنت من عائلة \(baby.displayName)")).font(.headline)
+                Text(tr("Everything you add is shared instantly.", "كل ما تضيفه يُشارك فورًا.")).font(.footnote).foregroundStyle(Palette.inkSoft)
+            }
+        }
+        notificationsRow
+        Button(tr("Leave this family", "مغادرة هذه العائلة"), role: .destructive) {
+            Task { await openManage() }
+        }
+    }
+
+    private var notificationsRow: some View {
+        HStack {
+            Label(tr("Family updates", "تنبيهات العائلة"), systemImage: "bell.badge")
+            Spacer()
+            if notificationsOn == true {
+                Text(tr("On", "مفعّلة")).foregroundStyle(Palette.sage)
+            } else {
+                Button(tr("Turn on", "تفعيل")) {
+                    Task { notificationsOn = await Reminders.requestPermission() }
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+        }
+    }
+
+    private var syncRow: some View {
+        HStack(spacing: 10) {
+            let status = SyncStatus.shared
+            Image(systemName: status.lastError == nil ? "checkmark.icloud" : "exclamationmark.icloud")
+                .foregroundStyle(status.lastError == nil ? Palette.sage : Palette.butter)
+            VStack(alignment: .leading, spacing: 2) {
+                if let error = status.lastShareError ?? status.lastError {
+                    Text(error).font(.footnote).foregroundStyle(Palette.inkSoft)
+                } else if let date = status.lastSuccess {
+                    Text(tr("Synced \(date.formatted(.relative(presentation: .named)))", "تمت المزامنة \(date.formatted(.relative(presentation: .named)))"))
+                        .font(.footnote).foregroundStyle(Palette.inkSoft)
+                } else {
+                    Text(tr("Syncing through iCloud", "المزامنة عبر iCloud")).font(.footnote).foregroundStyle(Palette.inkSoft)
+                }
+            }
         }
     }
 
@@ -178,19 +270,44 @@ struct SettingsView: View {
         return p.userIdentity.lookupInfo?.emailAddress ?? p.userIdentity.lookupInfo?.phoneNumber ?? tr("Family member", "فرد من العائلة")
     }
 
+    /// Creates (or repairs) the share, then opens the normal share sheet with a ready-to-send message.
     @MainActor
-    private func openSharing() async {
+    private func invite() async {
         isPreparingShare = true
         shareError = nil
         defer { isPreparingShare = false }
         do {
-            let (createdShare, container) = try await persistence.shareBaby(baby)
-            share = createdShare
-            SharingPresenter.present(share: createdShare, container: container, baby: baby) {
-                share = persistence.existingShare(for: baby)
+            let (created, _) = try await persistence.shareBaby(baby, inviter: state.displayAuthor)
+            share = created
+            guard let url = created.url else {
+                shareError = tr("iCloud didn't return a link yet. Try again in a moment.", "لم يُرجع iCloud رابطًا بعد. حاول بعد لحظة.")
+                return
+            }
+            let message = tr("Join me on BabyMeter to follow \(baby.displayName) together. Tap the link to see and add moments, firsts and milestones:\n\(url.absoluteString)\n\nNo BabyMeter yet? Get it first: \(AppConfig.appStoreURL.absoluteString)",
+                             "انضم إليّ على بيبي ميتر لنتابع \(baby.displayName) معًا. افتح الرابط لترى وتضيف اللحظات والأوائل والمهارات:\n\(url.absoluteString)\n\nليس لديك بيبي ميتر بعد؟ حمّله أولًا: \(AppConfig.appStoreURL.absoluteString)")
+            ShareSheet.present([message]) { done in
+                if done { Task { notificationsOn = await Reminders.requestPermission() } }
             }
         } catch {
-            shareError = tr("Couldn't prepare the invite. Check that iCloud is on and try again.", "تعذّر تجهيز الدعوة. تأكد أن iCloud مفعّل وحاول مجددًا.")
+            shareError = SyncStatus.describe(error)
+        }
+    }
+
+    @MainActor
+    private func openManage() async {
+        guard let current = persistence.existingShare(for: baby) else { return }
+        SharingPresenter.present(share: current, container: persistence.ckContainer, baby: baby) {
+            share = persistence.existingShare(for: baby)
+        }
+    }
+
+    /// Reads the share from iCloud, so the participant list is current.
+    private func refreshShare() async {
+        guard let cached = persistence.existingShare(for: baby) else { share = nil; return }
+        share = cached
+        if !persistence.isParticipant(baby),
+           let fresh = try? await persistence.ckContainer.privateCloudDatabase.record(for: cached.recordID) as? CKShare {
+            share = fresh
         }
     }
 
@@ -259,6 +376,16 @@ struct SettingsView: View {
                 Button(tr("Manage subscription", "إدارة الاشتراك")) { store.openManageSubscriptions() }
             }
             Button(tr("Restore purchases", "استعادة المشتريات")) { Task { _ = await store.restore() } }
+            if PaywallExperiment.isTestBuild {
+                Picker(tr("Paywall test (TestFlight)", "تجربة صفحة الدفع (TestFlight)"), selection: Binding(
+                    get: { PaywallExperiment.forced?.rawValue ?? "" },
+                    set: { PaywallExperiment.forced = PaywallVariant(rawValue: $0) }
+                )) {
+                    Text(tr("Random (\(PaywallExperiment.variant.rawValue))", "عشوائي (\(PaywallExperiment.variant.rawValue))")).tag("")
+                    ForEach(PaywallVariant.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
+                }
+                Button(tr("Show the paywall", "اعرض صفحة الدفع")) { state.paywallReason = .settings }
+            }
             Button(tr("Redeem a code", "استخدام رمز")) { showOfferCode = true }
         }
     }
