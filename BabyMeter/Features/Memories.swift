@@ -7,11 +7,16 @@ struct MemoriesView: View {
     @Environment(AppState.self) private var state
     @Environment(PlusStore.self) private var store
 
+    enum Pane: Hashable { case firsts, moments }
+
+    @State private var pane: Pane = .firsts
     @State private var editingFirst: FirstKind?
-    @State private var editingExisting: ObjectSheet<FirstMoment>?
     @State private var newMoment = false
     @State private var editingMoment: ObjectSheet<Moment>?
     @State private var cardMonth: Int?
+    @State private var openFirst: OpenFirst?
+    @State private var metrics = ReelMetrics()
+    @Namespace private var zoom
 
     private var saved: [String: FirstMoment] {
         var map: [String: FirstMoment] = [:]
@@ -23,19 +28,45 @@ struct MemoriesView: View {
         first.catalogItem ?? FirstKind(id: "custom", title: LText(first.title, first.title), prompt: LText("", ""), symbol: "sparkles", typicalMonths: 0)
     }
 
-    private var customFirsts: [FirstMoment] { baby.firstList.filter { $0.catalogItem == nil } }
-
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    firstsBook.reveal(0)
-                    monthCards.reveal(1)
-                    moments.reveal(2)
+                VStack(spacing: 22) {
+                    FluidSegmented(options: [(value: Pane.firsts, title: tr("Firsts", "الأوائل")),
+                                             (value: Pane.moments, title: tr("Moments", "اللحظات"))],
+                                   selection: $pane)
+                        .padding(.horizontal, Metrics.pad)
+                        .readableWidth()
+
+                    switch pane {
+                    case .firsts:
+                        FirstsReel(baby: baby, metrics: metrics, zoom: zoom) { id in
+                            openFirst = OpenFirst(id: id)
+                        }
+                        .transition(.opacity.combined(with: .offset(y: 18)))
+                    case .moments:
+                        VStack(alignment: .leading, spacing: 26) {
+                            monthCards.reveal(0)
+                            moments.reveal(1)
+                        }
+                        .padding(.horizontal, Metrics.pad)
+                        .padding(.bottom, 30)
+                        .readableWidth()
+                        .transition(.opacity.combined(with: .offset(y: 18)))
+                    }
                 }
-                .padding(.horizontal, Metrics.pad)
-                .padding(.bottom, 30)
-                .readableWidth()
+            }
+            .onScrollGeometryChange(for: ReelMetrics.self) { geo in
+                ReelMetrics(width: geo.containerSize.width.rounded(),
+                            height: geo.containerSize.height.rounded(),
+                            bottomInset: geo.contentInsets.bottom.rounded())
+            } action: { _, new in
+                metrics = new
+            }
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentOffset.y + geo.containerSize.height - geo.contentInsets.bottom >= geo.contentSize.height - 2
+            } action: { _, atEnd in
+                if atEnd, pane == .firsts { Haptics.tap(.soft) }
             }
             .screenBackground()
             .navigationTitle(tr("Memories", "الذكريات"))
@@ -55,41 +86,14 @@ struct MemoriesView: View {
                 }
             }
             .sheet(item: $editingFirst) { kind in FirstEditor(baby: baby, kind: kind, existing: kind.id == "custom" ? nil : saved[kind.id]) }
-            .sheet(item: $editingExisting) { item in
-                FirstEditor(baby: baby, kind: Self.kind(for: item.object), existing: item.object)
-            }
             .sheet(isPresented: $newMoment) { MomentEditor(baby: baby, existing: nil) }
             .sheet(item: $editingMoment) { item in MomentEditor(baby: baby, existing: item.object) }
             .sheet(item: Binding(get: { cardMonth.map(MonthID.init) }, set: { cardMonth = $0?.month })) { id in
                 MonthCardSheet(baby: baby, month: id.month)
             }
-        }
-    }
-
-    // MARK: Firsts book
-
-    private var firstsBook: some View {
-        let map = saved
-        return VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: tr("\(baby.displayName)'s Firsts", "أوائل \(baby.displayName)"),
-                          subtitle: tr("\(map.count) of \(FirstsCatalog.all.count) pages filled", "\(map.count) من \(FirstsCatalog.all.count) صفحة"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                ForEach(FirstsCatalog.all) { kind in
-                    Button {
-                        if let existing = map[kind.id] { editingExisting = ObjectSheet(existing) } else { editingFirst = kind }
-                    } label: {
-                        FirstTile(kind: kind, first: map[kind.id], birth: baby.birth)
-                    }
-                    .buttonStyle(.pressable)
-                    .scrollDepth()
-                }
-                ForEach(customFirsts, id: \.objectID) { first in
-                    Button { editingExisting = ObjectSheet(first) } label: {
-                        FirstTile(kind: FirstKind(id: "custom", title: LText(first.title, first.title), prompt: LText("", ""), symbol: "sparkles", typicalMonths: 0),
-                                  first: first, birth: baby.birth)
-                    }
-                    .buttonStyle(.plain)
-                }
+            .fullScreenCover(item: $openFirst) { open in
+                FirstPageView(baby: baby, itemID: open.id)
+                    .navigationTransition(.zoom(sourceID: open.id, in: zoom))
             }
         }
     }
@@ -161,49 +165,6 @@ private struct MonthID: Identifiable {
 }
 
 // MARK: - Tiles & rows
-
-struct FirstTile: View {
-    let kind: FirstKind
-    let first: FirstMoment?
-    let birth: Date
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            if let first, let image = ImageTools.thumbnail(for: first.photo, key: first.cacheKey, maxSide: 500) {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .frame(maxWidth: .infinity).frame(height: 168).clipped()
-                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-            } else {
-                (first == nil ? Palette.surface : Palette.claySoft)
-                BMIconView(icon: kind.icon, size: 46, color: first == nil ? Palette.inkFaint.opacity(0.7) : Palette.clay, weight: 1.4)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.bottom, 40)
-            }
-            let hasPhoto = first?.photo != nil
-            VStack(alignment: .leading, spacing: 2) {
-                Text(first?.title ?? kind.title.text)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                if let date = first?.date {
-                    Text(tr("at \(BabyAge.text(birthDate: birth, at: date))", "بعمر \(BabyAge.text(birthDate: birth, at: date))"))
-                        .font(.caption)
-                        .opacity(0.85)
-                } else {
-                    Text(tr("Not yet", "ليس بعد")).font(.caption).foregroundStyle(Palette.inkFaint)
-                }
-            }
-            .foregroundStyle(hasPhoto ? .white : Palette.ink)
-            .padding(12)
-        }
-        .frame(height: 168)
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous)
-                .strokeBorder(first == nil ? Palette.hairline : Color.clear, style: StrokeStyle(lineWidth: 1, dash: first == nil ? [5, 5] : []))
-        }
-        .contentShape(Rectangle())
-    }
-}
 
 struct MomentRow: View {
     @ObservedObject var moment: Moment
