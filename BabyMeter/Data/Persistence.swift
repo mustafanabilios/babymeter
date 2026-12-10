@@ -1,7 +1,9 @@
 import CoreData
 import CloudKit
+import ImageIO
 import SQLite3
 import UIKit
+import UniformTypeIdentifiers
 
 enum AppConfig {
     static let cloudContainerID = "iCloud.com.superapp.babymeterbabygrowthandmilestonbf0d3"
@@ -181,7 +183,40 @@ extension Notification.Name {
 // MARK: - Images
 
 enum ImageTools {
-    /// Downscales and re-encodes a photo so it stays light in iCloud and widgets.
+    /// The format every photo is stored in: downscaled once, straight from the original file
+    /// (no full-size decode), then saved as HEIC — about half the size of a JPEG at the same
+    /// visual quality. Location data and other metadata are dropped on the way.
+    /// Falls back to JPEG if HEIC encoding isn't available.
+    static func compressed(_ data: Data, maxSide: CGFloat = 2048, quality: CGFloat = 0.62) -> Data? {
+        guard let image = downscaled(data, maxSide: maxSide) else { return nil }
+        return compressed(image, quality: quality)
+    }
+
+    static func compressed(_ image: CGImage, quality: CGFloat = 0.62) -> Data? {
+        heic(image, quality: quality) ?? UIImage(cgImage: image).jpegData(compressionQuality: min(0.9, quality + 0.2))
+    }
+
+    /// Reads at most `maxSide` pixels from the file, upright, without decoding the full image.
+    static func downscaled(_ data: Data, maxSide: CGFloat) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxSide,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private static func heic(_ image: CGImage, quality: CGFloat) -> Data? {
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, UTType.heic.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
+    }
+
+    /// Downscales and re-encodes a photo as JPEG (for share sheets and widgets).
     static func jpeg(_ data: Data, maxSide: CGFloat, quality: CGFloat = 0.82) -> Data? {
         guard let image = UIImage(data: data) else { return nil }
         return jpeg(image, maxSide: maxSide, quality: quality)
@@ -261,7 +296,7 @@ enum LegacyImporter {
                 let weeks = Int(sqlite3_column_int(statement, 3))
                 baby.gestationalWeeks = Int16(weeks > 20 && weeks < 45 ? weeks : 40)
             }
-            if let avatar = blob(statement, 4) { baby.photo = ImageTools.jpeg(avatar, maxSide: 1600) }
+            if let avatar = blob(statement, 4) { baby.photo = ImageTools.compressed(avatar, maxSide: 1600) }
             imported.append((baby, blob(statement, 5)))
         }
         sqlite3_finalize(statement)
@@ -288,7 +323,7 @@ enum LegacyImporter {
                     let title = text(rows, 2) ?? ""
                     let body = text(rows, 3) ?? ""
                     moment.note = [title, body].filter { !$0.isEmpty }.joined(separator: "\n")
-                    if let photo = blob(rows, 4), !photo.isEmpty { moment.photo = ImageTools.jpeg(photo, maxSide: 1600) }
+                    if let photo = blob(rows, 4), !photo.isEmpty { moment.photo = ImageTools.compressed(photo) }
                 }
             }
             sqlite3_finalize(rows)

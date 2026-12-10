@@ -7,7 +7,7 @@ struct GrowView: View {
     @Environment(AppState.self) private var state
     @Environment(PlusStore.self) private var store
 
-    enum Pane: Hashable { case milestones, body }
+    enum Pane: Hashable { case milestones, body, teething }
     @State private var section: Pane = .milestones
     @State private var checkpoint: Int = 0
     @State private var showDoctorNotes = false
@@ -21,14 +21,20 @@ struct GrowView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    FluidSegmented(options: [(value: Pane.milestones, title: tr("Milestones", "المهارات")), (value: Pane.body, title: tr("Weight & height", "الوزن والطول"))],
+                    FluidSegmented(options: [(value: Pane.milestones, title: tr("Milestones", "المهارات")),
+                                             (value: Pane.body, title: tr("Weight", "الوزن")),
+                                             (value: Pane.teething, title: tr("Teething", "التسنين"))],
                                    selection: $section)
 
                     ZStack {
-                        if section == .milestones {
+                        switch section {
+                        case .milestones:
                             milestones.transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
-                        } else {
-                            growth.transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                        case .body:
+                            growth.transition(.opacity.combined(with: .scale(scale: 0.98)))
+                        case .teething:
+                            TeethingView(baby: baby)
+                                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
                         }
                     }
                 }

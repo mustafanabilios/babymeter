@@ -13,6 +13,7 @@
         <relationship name="growth" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="GrowthEntry" inverseName="baby" inverseEntity="GrowthEntry"/>
         <relationship name="logs" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="CareLog" inverseName="baby" inverseEntity="CareLog"/>
         <relationship name="moments" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Moment" inverseName="baby" inverseEntity="Moment"/>
+        <relationship name="teeth" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ToothRecord" inverseName="baby" inverseEntity="ToothRecord"/>
     </entity>
     <entity name="CareLog" representedClassName="CareLog" syncable="YES">
         <attribute name="amount" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
@@ -72,5 +73,14 @@
         <attribute name="poster" optional="YES" attributeType="Binary" allowsExternalBinaryDataStorage="YES"/>
         <attribute name="uuid" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <relationship name="moment" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Moment" inverseName="media" inverseEntity="Moment"/>
+    </entity>
+    <entity name="ToothRecord" representedClassName="ToothRecord" syncable="YES">
+        <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="createdBy" optional="YES" attributeType="String"/>
+        <attribute name="date" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="note" optional="YES" attributeType="String"/>
+        <attribute name="toothID" optional="YES" attributeType="String"/>
+        <attribute name="uuid" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <relationship name="baby" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Baby" inverseName="teeth" inverseEntity="Baby"/>
     </entity>
 </model>

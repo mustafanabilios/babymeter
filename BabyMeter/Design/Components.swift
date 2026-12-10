@@ -233,8 +233,8 @@ struct PhotoPickerButton<Label: View>: View {
             guard let newItem else { return }
             Task {
                 if let raw = try? await newItem.loadTransferable(type: Data.self),
-                   let jpeg = ImageTools.jpeg(raw, maxSide: 1600) {
-                    await MainActor.run { data = jpeg }
+                   let small = ImageTools.compressed(raw) {
+                    await MainActor.run { data = small }
                 }
                 await MainActor.run { item = nil }
             }

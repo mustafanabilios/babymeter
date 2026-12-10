@@ -19,6 +19,7 @@ public class Baby: NSManagedObject {
     @NSManaged public var moments: NSSet?
     @NSManaged public var growth: NSSet?
     @NSManaged public var logs: NSSet?
+    @NSManaged public var teeth: NSSet?
 }
 
 @objc(CareLog)
@@ -82,6 +83,18 @@ public class MomentMedia: NSManagedObject {
     @NSManaged public var moment: Moment?
 }
 
+/// The day one baby tooth came through. `toothID` is the tooth's letter, A–T.
+@objc(ToothRecord)
+public class ToothRecord: NSManagedObject {
+    @NSManaged public var uuid: UUID?
+    @NSManaged public var toothID: String?
+    @NSManaged public var date: Date?
+    @NSManaged public var note: String?
+    @NSManaged public var createdBy: String?
+    @NSManaged public var createdAt: Date?
+    @NSManaged public var baby: Baby?
+}
+
 @objc(GrowthEntry)
 public class GrowthEntry: NSManagedObject {
     @NSManaged public var uuid: UUID?
@@ -128,6 +141,17 @@ extension Baby {
 
     var growthList: [GrowthEntry] {
         ((growth as? Set<GrowthEntry>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+    }
+
+    var toothList: [ToothRecord] {
+        ((teeth as? Set<ToothRecord>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+    }
+
+    /// One record per tooth (the earliest, if two parents saved the same tooth).
+    var eruptedTeeth: [String: ToothRecord] {
+        var map: [String: ToothRecord] = [:]
+        for record in toothList { if let id = record.toothID, map[id] == nil { map[id] = record } }
+        return map
     }
 
     var logList: [CareLog] {

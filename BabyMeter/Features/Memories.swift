@@ -524,8 +524,8 @@ struct MomentEditor: View {
             return MediaDraft(kind: .video, data: prepared.data, still: prepared.poster, duration: prepared.duration, existing: nil)
         }
         guard let raw = try? await item.loadTransferable(type: Data.self),
-              let jpeg = ImageTools.jpeg(raw, maxSide: 1800) else { return nil }
-        return MediaDraft(kind: .photo, data: jpeg, still: jpeg, duration: 0, existing: nil)
+              let photo = ImageTools.compressed(raw) else { return nil }
+        return MediaDraft(kind: .photo, data: photo, still: photo, duration: 0, existing: nil)
     }
 
     private func save() {
@@ -562,7 +562,7 @@ struct MomentEditor: View {
         }
         // The cover: the moment's own photo, used by thumbnails, widgets and posters.
         if let still = drafts.first?.still {
-            m.photo = singleNewPhoto ? still : (ImageTools.jpeg(still, maxSide: 1400) ?? still)
+            m.photo = singleNewPhoto ? still : (ImageTools.compressed(still, maxSide: 1000, quality: 0.55) ?? still)
         } else {
             m.photo = nil
         }
