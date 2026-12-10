@@ -76,6 +76,7 @@ struct PaywallView: View {
         case .sharing: return tr("Raise \(name) together", "ربّوا \(name) معًا")
         case .widget: return tr("\(name), on your Home Screen", "\(name) على شاشتك الرئيسية")
         case .cards: return tr("Every month, beautifully kept", "كل شهر… محفوظ بجمال")
+        case .poster: return tr("\(name)'s firsts, on your wall", "أوائل \(name)… على حائطك")
         default: return tr("A calm, clear guide to \(name)'s first years", "دليل هادئ وواضح لسنوات \(name) الأولى")
         }
     }
@@ -85,6 +86,7 @@ struct PaywallView: View {
         case .sharing: return tr("Invite your partner. One plan covers you both.", "ادعُ شريكك. اشتراك واحد يكفيكما معًا.")
         case .guide: return tr("Every answer, every age — without the 3 a.m. searching.", "كل الإجابات لكل الأعمار — بلا بحث في الثالثة فجرًا.")
         case .growth: return tr("See exactly where \(name) sits on the WHO curves.", "اعرف موقع \(name) بدقة على منحنيات منظمة الصحة العالمية.")
+        case .poster: return tr("Every poster style, print-ready and without the BabyMeter line.", "كل أشكال البوستر، جاهزة للطباعة وبدون سطر BabyMeter.")
         default: return tr("Know what's normal, catch what matters early, and keep every first.", "اعرف الطبيعي، والتقط المهم مبكرًا، واحفظ كل «أول مرة».")
         }
     }

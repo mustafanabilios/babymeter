@@ -15,6 +15,7 @@ struct MemoriesView: View {
     @State private var editingMoment: ObjectSheet<Moment>?
     @State private var cardMonth: Int?
     @State private var openFirst: OpenFirst?
+    @State private var showPoster = false
     @State private var metrics = ReelMetrics()
     @Namespace private var zoom
 
@@ -40,9 +41,9 @@ struct MemoriesView: View {
 
                     switch pane {
                     case .firsts:
-                        FirstsReel(baby: baby, metrics: metrics, zoom: zoom) { id in
-                            openFirst = OpenFirst(id: id)
-                        }
+                        FirstsReel(baby: baby, metrics: metrics, zoom: zoom,
+                                   open: { id in openFirst = OpenFirst(id: id) },
+                                   export: { showPoster = true })
                         .transition(.opacity.combined(with: .offset(y: 18)))
                     case .moments:
                         VStack(alignment: .leading, spacing: 26) {
@@ -91,6 +92,7 @@ struct MemoriesView: View {
             .sheet(item: Binding(get: { cardMonth.map(MonthID.init) }, set: { cardMonth = $0?.month })) { id in
                 MonthCardSheet(baby: baby, month: id.month)
             }
+            .sheet(isPresented: $showPoster) { PosterSheet(baby: baby) }
             .fullScreenCover(item: $openFirst) { open in
                 FirstPageView(baby: baby, itemID: open.id)
                     .navigationTransition(.zoom(sourceID: open.id, in: zoom))

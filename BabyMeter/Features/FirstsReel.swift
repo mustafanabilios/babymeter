@@ -113,6 +113,7 @@ struct FirstsReel: View {
     let metrics: ReelMetrics
     let zoom: Namespace.ID
     let open: (String) -> Void
+    let export: () -> Void
 
     var body: some View {
         let items = FirstsReelData.items(for: baby)
@@ -151,7 +152,7 @@ struct FirstsReel: View {
             }
 
             ReelFinale(name: baby.displayName, filled: filled, total: FirstsCatalog.all.count,
-                       height: m.finaleHeight, bottomInset: m.bottomInset)
+                       height: m.finaleHeight, bottomInset: m.bottomInset, onExport: export)
         }
     }
 
@@ -296,6 +297,7 @@ struct ReelFinale: View {
     let total: Int
     let height: CGFloat
     let bottomInset: CGFloat
+    let onExport: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
@@ -310,6 +312,20 @@ struct ReelFinale: View {
                 .font(.subheadline)
                 .foregroundStyle(Palette.inkSoft)
                 .frame(maxWidth: 270)
+            Button {
+                Haptics.tap()
+                onExport()
+            } label: {
+                Label(tr("Export as poster", "صدّرها كبوستر"), systemImage: "photo.artframe")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 13)
+                    .background(Palette.clay, in: Capsule())
+                    .shadow(color: Palette.clay.opacity(0.3), radius: 12, y: 6)
+            }
+            .buttonStyle(.pressable)
+            .padding(.top, 14)
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 28)
@@ -327,7 +343,6 @@ struct ReelFinale: View {
                 .scaleEffect(0.94 + 0.06 * t)
                 .blur(radius: (1 - t) * 8)
         }
-        .accessibilityElement(children: .combine)
     }
 }
 

@@ -168,6 +168,6 @@ enum MainTab: Hashable {
 }
 
 enum PaywallReason: String, Identifiable {
-    case onboarding, milestones, guide, growth, memories, sharing, widget, cards, babies, settings
+    case onboarding, milestones, guide, growth, memories, sharing, widget, cards, babies, settings, poster
     var id: String { rawValue }
 }
