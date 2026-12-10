@@ -13,7 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STORE = os.path.join(HERE, "..", "store")
 L = json.load(open(os.path.join(STORE, "listing.json")))
 SHOTS = os.path.join(STORE, "shots")
-FRAMES = ["01-firsts", "02-today", "03-milestones", "04-teething", "05-moments", "06-poster", "07-guide"]
+FRAMES = {"iphone": ["01-moments", "02-poster", "03-teething", "04-today", "05-milestones", "06-growth", "07-guide"],
+          "ipad": ["01-firsts", "02-today", "03-milestones", "04-teething", "05-moments", "06-poster", "07-guide"]}
 GROUPS = {"iphone": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE", "ipad": "IPAD_13_PROFILE"}
 CREATIVE = ["PRODUCT_PAGE_HEADER_ASSET", "APP_STORE_SEARCH_RESULTS_ASSET"]
 problems = []
@@ -169,7 +170,7 @@ def upload(path, category, ref):
 ids = {}
 for lang in ("en", "ar"):
     for dev in ("iphone", "ipad"):
-        for fr in FRAMES:
+        for fr in FRAMES[dev]:
             name = f"{lang}-{dev}-{fr}"
             ids[name] = upload(os.path.join(SHOTS, name + ".png"), "APP_SCREENSHOTS_AND_PREVIEWS", f"v2 {name}")
     name = f"creative-universal-16x9-{lang}"
@@ -214,7 +215,7 @@ for loc, v in L["locales"].items():
             delete(f"/v1/appAssetLibraryPlacements/{p['id']}")
     lang = v["shots"]
     for dev, group in GROUPS.items():
-        order = [place(ids.get(f"{lang}-{dev}-{fr}"), "APP_SCREENSHOT", group, lid) for fr in FRAMES]
+        order = [place(ids.get(f"{lang}-{dev}-{fr}"), "APP_SCREENSHOT", group, lid) for fr in FRAMES[dev]]
         order = [o for o in order if o]
         if order:
             post("/v1/appAssetLibraryPlacementOrderingRequests", {"data": {"type": "appAssetLibraryPlacementOrderingRequests",
@@ -222,8 +223,8 @@ for loc, v in L["locales"].items():
                  "relationships": {"orderedPlacements": {"data": [{"type": "appAssetLibraryPlacements", "id": o} for o in order]},
                                    "appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": lid}}}}})
         note(f"{loc} {dev}: {len(order)} screenshots")
-        if len(order) != len(FRAMES):
-            fail(f"{loc} {dev} screenshots {len(order)}/{len(FRAMES)}")
+        if len(order) != len(FRAMES[dev]):
+            fail(f"{loc} {dev} screenshots {len(order)}/{len(FRAMES[dev])}")
     for ptype in CREATIVE:
         r = place(ids.get(f"creative-universal-16x9-{lang}"), ptype, "DEFAULT_PROFILE", lid)
         note(f"{loc} {ptype}: {'OK' if r else 'FAILED'}")
