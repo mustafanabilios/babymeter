@@ -21,7 +21,7 @@ enum AppConfig {
 /// Sharing a Baby shares everything attached to it (firsts, moments, growth, milestones).
 final class Persistence {
     // Screenshot runs in the Simulator are unsigned (no iCloud entitlement), so they use memory only.
-    static let shared = Persistence(inMemory: ScreenshotMode.isActive)
+    static let shared = Persistence(localOnly: ScreenshotMode.isActive)
 
     let container: NSPersistentCloudKitContainer
     private(set) var privateStore: NSPersistentStore?
@@ -30,10 +30,13 @@ final class Persistence {
     var viewContext: NSManagedObjectContext { container.viewContext }
     var ckContainer: CKContainer { CKContainer(identifier: AppConfig.cloudContainerID) }
 
-    init(inMemory: Bool = false) {
+    init(inMemory: Bool = false, localOnly: Bool = false) {
         container = NSPersistentCloudKitContainer(name: "BabyMeter")
 
-        let base = NSPersistentContainer.defaultDirectoryURL()
+        let base = localOnly
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("screens-\(UUID().uuidString)", isDirectory: true)
+            : NSPersistentContainer.defaultDirectoryURL()
+        if localOnly { try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true) }
         let privateDescription = NSPersistentStoreDescription(url: base.appendingPathComponent("babymeter-private.sqlite"))
         let sharedDescription = NSPersistentStoreDescription(url: base.appendingPathComponent("babymeter-shared.sqlite"))
 
@@ -42,6 +45,8 @@ final class Persistence {
             description.setOption(true as NSNumber, forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey)
             if inMemory {
                 description.url = URL(fileURLWithPath: "/dev/null")
+            } else if localOnly {
+                description.cloudKitContainerOptions = nil
             } else {
                 let options = NSPersistentCloudKitContainerOptions(containerIdentifier: AppConfig.cloudContainerID)
                 options.databaseScope = scope
