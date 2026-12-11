@@ -617,7 +617,7 @@ struct SimplePaywall: View {
 
     private var footer: some View {
         VStack(spacing: 12) {
-            Text(tr("Made by an ICU nurse · Built on AAP, CDC & WHO guidance", "من ممرض عناية مركزة · وفق إرشادات AAP وCDC ومنظمة الصحة العالمية"))
+            Text(tr("Made by a pediatrician · Built on AAP, CDC & WHO guidance", "من طبيب أطفال · وفق إرشادات AAP وCDC ومنظمة الصحة العالمية"))
                 .font(.footnote)
                 .foregroundStyle(Palette.inkSoft)
                 .multilineTextAlignment(.center)
