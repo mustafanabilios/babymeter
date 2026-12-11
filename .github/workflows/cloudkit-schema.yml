@@ -1,0 +1,37 @@
+name: CloudKit schema
+
+# Puts the app's CloudKit schema (cloudkit/schema.ckdb on redesign-v2) into the
+# Development environment. Production is then one button in CloudKit Console:
+# Schema → Deploy Schema Changes.
+on:
+  push:
+    branches: [cloudkit-schema]
+
+env:
+  TEAM_ID: 6725Y7P8X6
+  CONTAINER: iCloud.com.superapp.babymeterbabygrowthandmilestonbf0d3
+  CLOUDKIT_MANAGEMENT_TOKEN: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
+
+jobs:
+  schema:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: redesign-v2
+      - name: Check the token
+        run: |
+          if [ -z "$CLOUDKIT_MANAGEMENT_TOKEN" ]; then
+            echo "::error::Add the CLOUDKIT_MANAGEMENT_TOKEN secret first"; exit 1
+          fi
+      - name: Production schema before
+        run: xcrun cktool export-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment production --output-file prod-before.ckdb && grep -c "RECORD TYPE" prod-before.ckdb || true
+      - name: Validate
+        run: xcrun cktool validate-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --file cloudkit/schema.ckdb
+      - name: Import into Development
+        run: xcrun cktool import-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --file cloudkit/schema.ckdb
+      - name: Development schema after
+        run: |
+          xcrun cktool export-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --output-file dev-after.ckdb
+          grep "RECORD TYPE" dev-after.ckdb
