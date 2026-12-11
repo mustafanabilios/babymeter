@@ -85,6 +85,7 @@ struct KeepsakePaywall: View {
                 .padding(.bottom, 30)
                 .readableWidth()
             }
+            .defaultScrollAnchor(ScreenshotMode.scrollToEnd ? .bottom : .top)
             closeButton
         }
         .task {
@@ -462,6 +463,7 @@ struct SimplePaywall: View {
                 .padding(.bottom, 30)
                 .readableWidth()
             }
+            .defaultScrollAnchor(ScreenshotMode.scrollToEnd ? .bottom : .top)
             closeButton
         }
         .task {

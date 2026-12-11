@@ -14,6 +14,7 @@ enum ScreenshotMode {
 
     static let onboardingStep: Int? = value("BMOnboardingStep").flatMap(Int.init)
     static let paywall: PaywallVariant? = value("BMPaywall").flatMap(PaywallVariant.init(rawValue:))
+    static let scrollToEnd = args.contains("-BMScrollEnd")
     static var isActive: Bool { onboardingStep != nil || paywall != nil }
 
     static let photos: [Data] = (ProcessInfo.processInfo.environment["BM_PHOTOS"] ?? "")
