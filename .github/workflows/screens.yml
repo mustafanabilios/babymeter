@@ -62,14 +62,16 @@ jobs:
             xcrun simctl io "$UDID" screenshot "out/$name.png"
             xcrun simctl spawn "$UDID" launchctl list | grep -i babymeter > "out/$name.running.txt" || echo "NOT RUNNING" > "out/$name.running.txt"
           }
-          shoot warmup 20
-          shoot plain 15
-          shoot en-onboarding-0 12 -BMOnboardingStep 0 -AppleLanguages "(en)"
-          shoot en-paywall-A 12 -BMPaywall A -AppleLanguages "(en)"
-          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process CONTAINS "BabyMeter" AND (messageType == error OR messageType == fault)' > out/log-errors.txt 2>&1 || true
-          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process CONTAINS "BabyMeter"' | tail -400 > out/log-tail.txt 2>&1 || true
+          shoot warmup 15 -BMOnboardingStep 0
+          for lang in en ar; do
+            for step in 0 1 2 3 4 5 6 7 8 9; do
+              shoot "$lang-onboarding-$step" 7 -BMOnboardingStep $step -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+            done
+            shoot "$lang-paywall-A" 8 -BMPaywall A -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+            shoot "$lang-paywall-B" 8 -BMPaywall B -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+          done
           cp ~/Library/Logs/DiagnosticReports/*BabyMeter* out/ 2>/dev/null || true
-          find ~/Library/Logs/DiagnosticReports -newer "$APP/Info.plist" -name "*.ips" -exec cp {} out/ \; 2>/dev/null || true
+          rm -f out/*.txt out/warmup.png
           ls -la out
       - name: Save screenshots to the screens-out branch
         run: |
