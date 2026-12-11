@@ -74,10 +74,11 @@ struct KeepsakePaywall: View {
             ScrollView {
                 VStack(spacing: 24) {
                     hero.reveal(0)
-                    benefits.reveal(1)
-                    plans.reveal(2)
+                    // Price and action first, so they're visible without scrolling.
+                    plans.reveal(1)
                     if let days = store.trialDays(plan) { trialTimeline(days: days) }
                     cta
+                    benefits.reveal(2)
                     footer
                 }
                 .padding(.horizontal, Metrics.pad)
@@ -157,6 +158,7 @@ struct KeepsakePaywall: View {
         case .widget: return tr("\(name), on your Home Screen", "\(name) على شاشتك الرئيسية")
         case .cards: return tr("Every month, beautifully kept", "كل شهر… محفوظ بجمال")
         case .poster: return tr("\(name)'s firsts, on your wall", "أوائل \(name)… على حائطك")
+        case .memories: return tr("\(name)'s firsts deserve more than a camera roll", "أوائل \(name) تستحق أكثر من ألبوم الصور")
         default: return tr("Keep all of \(name)'s first years", "احفظ سنوات \(name) الأولى كاملة")
         }
     }

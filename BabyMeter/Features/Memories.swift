@@ -338,8 +338,15 @@ struct FirstEditor: View {
                              "حُفظت للأبد في كتاب الأوائل، بعمر \(BabyAge.text(birthDate: baby.birth, at: date))."),
                 icon: isCustom ? .sparkle : kind.icon, delay: 0.45)
             state.firstsLogged += 1
-            // Ask for a rating at a happy moment, once, after the third first.
-            if state.firstsLogged == 3 { requestReview() }
+            if state.firstsLogged == 3 && !store.isPremium && !UserDefaults.standard.bool(forKey: "upsell.afterThirdFirst") {
+                // The parent has felt the value: offer Plus once, gently, after the celebration.
+                UserDefaults.standard.set(true, forKey: "upsell.afterThirdFirst")
+                let appState = state
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.4) { appState.paywallReason = .memories }
+            } else if state.firstsLogged == 3 {
+                // Ask for a rating at a happy moment, once, after the third first.
+                requestReview()
+            }
         }
         dismiss()
     }
