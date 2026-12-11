@@ -20,7 +20,8 @@ enum AppConfig {
 /// • shared  — babies another parent shared with this person.
 /// Sharing a Baby shares everything attached to it (firsts, moments, growth, milestones).
 final class Persistence {
-    static let shared = Persistence()
+    // Screenshot runs in the Simulator are unsigned (no iCloud entitlement), so they use memory only.
+    static let shared = Persistence(inMemory: ScreenshotMode.isActive)
 
     let container: NSPersistentCloudKitContainer
     private(set) var privateStore: NSPersistentStore?
