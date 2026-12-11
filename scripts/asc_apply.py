@@ -13,8 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STORE = os.path.join(HERE, "..", "store")
 L = json.load(open(os.path.join(STORE, "listing.json")))
 SHOTS = os.path.join(STORE, "shots")
-FRAMES = {"iphone": ["01-moments", "02-poster", "03-teething", "04-firsts", "05-today", "06-milestones", "07-guide"],
-          "ipad": ["01-moments", "02-poster", "03-teething", "04-firsts", "05-today", "06-milestones", "07-guide"]}
+FRAMES = {"iphone": ["01-moments", "02-poster", "03-guide", "04-family", "05-play", "06-teething", "07-milestones"],
+          "ipad": ["01-moments", "02-poster", "03-guide", "04-family", "05-play", "06-teething", "07-milestones"]}
 GROUPS = {"iphone": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE", "ipad": "IPAD_13_PROFILE"}
 CREATIVE = ["PRODUCT_PAGE_HEADER_ASSET", "APP_STORE_SEARCH_RESULTS_ASSET"]
 problems = []
@@ -172,9 +172,9 @@ for lang in ("en", "ar"):
     for dev in ("iphone", "ipad"):
         for fr in FRAMES[dev]:
             name = f"{lang}-{dev}-{fr}"
-            ids[name] = upload(os.path.join(SHOTS, name + ".png"), "APP_SCREENSHOTS_AND_PREVIEWS", f"v3 {name}")
+            ids[name] = upload(os.path.join(SHOTS, name + ".png"), "APP_SCREENSHOTS_AND_PREVIEWS", f"v4 {name}")
     name = f"creative-universal-16x9-{lang}"
-    ids[name] = upload(os.path.join(SHOTS, name + ".png"), "CREATIVE_ASSETS", f"v3 {name}")
+    ids[name] = upload(os.path.join(SHOTS, name + ".png"), "CREATIVE_ASSETS", f"v4 {name}")
 note(f"uploaded or reused {sum(1 for v in ids.values() if v)} of {len(ids)} images")
 
 deadline = time.time() + 900
