@@ -57,20 +57,19 @@ jobs:
           shoot() { # name, wait, args...
             name=$1; wait=$2; shift 2
             xcrun simctl terminate "$UDID" "$BID" || true
-            xcrun simctl launch "$UDID" "$BID" "$@"
+            xcrun simctl launch --stdout="$PWD/out/$name.out.txt" --stderr="$PWD/out/$name.err.txt" "$UDID" "$BID" "$@"
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "out/$name.png"
+            xcrun simctl spawn "$UDID" launchctl list | grep -i babymeter > "out/$name.running.txt" || echo "NOT RUNNING" > "out/$name.running.txt"
           }
-          # first launch warm-up
-          shoot warmup 8 -BMOnboardingStep 0
-          for lang in en ar; do
-            for step in 0 1 2 3 4 5 6 7 8 9; do
-              shoot "$lang-onboarding-$step" 5 -BMOnboardingStep $step -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
-            done
-            shoot "$lang-paywall-A" 6 -BMPaywall A -AppleLanguages "($lang)"
-            shoot "$lang-paywall-B" 6 -BMPaywall B -AppleLanguages "($lang)"
-          done
-          rm -f out/warmup.png
+          shoot warmup 20
+          shoot plain 15
+          shoot en-onboarding-0 12 -BMOnboardingStep 0 -AppleLanguages "(en)"
+          shoot en-paywall-A 12 -BMPaywall A -AppleLanguages "(en)"
+          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process CONTAINS "BabyMeter" AND (messageType == error OR messageType == fault)' > out/log-errors.txt 2>&1 || true
+          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process CONTAINS "BabyMeter"' | tail -400 > out/log-tail.txt 2>&1 || true
+          cp ~/Library/Logs/DiagnosticReports/*BabyMeter* out/ 2>/dev/null || true
+          find ~/Library/Logs/DiagnosticReports -newer "$APP/Info.plist" -name "*.ips" -exec cp {} out/ \; 2>/dev/null || true
           ls -la out
       - name: Save screenshots to the screens-out branch
         run: |
