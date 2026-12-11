@@ -3,7 +3,7 @@
 الشكل الثابت لكل مقطع:
 
 1. **الخطّاف (أول ثانيتين):** السؤال كما تقوله الأم، مكتوب على الشاشة.
-2. **الجواب (15–25 ثانية):** أنت كممرض، هادئ ومختصر.
+2. **الجواب (15–25 ثانية):** أنت كطبيب أطفال، هادئ ومختصر.
 3. **التطبيق (5 ثوانٍ):** لقطة شاشة من BabyMeter تُظهر نفس الإجابة أو الميزة.
 4. **الختام:** «إذا قلقت، راجع طبيبك. والجواب كامل في BabyMeter — الرابط في البايو.»
 
@@ -49,8 +49,8 @@
 ### 7. Story: Osama's first steps / قصة: أول خطوات أسامة
 
 - بدون كلام كثير: الفيديو الحقيقي لأسامة يمشي ممسكًا بيدك، ثم انتقال إلى Moments في التطبيق وهي تُعرض كقصة.
-- **نص على الشاشة EN:** "I'm an ICU nurse. I built this so I'd never lose moments like this."
-- **AR:** «أنا ممرض عناية مركزة. بنيت هذا التطبيق حتى لا تضيع مني لحظات مثل هذه.»
+- **نص على الشاشة EN:** "I'm a pediatrician. I built this so I'd never lose moments like this."
+- **AR:** «أنا طبيب أطفال. بنيت هذا التطبيق حتى لا تضيع مني لحظات مثل هذه.»
 
 ### 8. The poster reveal / كشف البوستر
 
@@ -91,7 +91,7 @@
 - **EN:** "Every time I unlock my phone, there he is."
 - **AR:** «كل ما أفتح هاتفي… هو أول ما أراه.»
 
-### 15. Built by a nurse / من ممرض
+### 15. Built by a pediatrician / من طبيب أطفال
 
-- **EN:** "I'm an ICU nurse and a dad. I wanted one calm app: what's normal, what to watch for, and a place for every first."
-- **AR:** «أنا ممرض عناية مركزة وأب. أردت تطبيقًا واحدًا هادئًا: ما الطبيعي، وما الذي يستحق الانتباه، ومكان لكل «أول مرة».»
+- **EN:** "I'm a pediatrician and a dad. I wanted one calm app: what's normal, what to watch for, and a place for every first."
+- **AR:** «أنا طبيب أطفال وأب. أردت تطبيقًا واحدًا هادئًا: ما الطبيعي، وما الذي يستحق الانتباه، ومكان لكل «أول مرة».»

@@ -4,7 +4,7 @@
 
 | الموسم | EN | AR |
 |---|---|---|
-| الإطلاق (الآن) | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by an ICU nurse for calmer first years. | جديد: مخطط تسنين لطيف، وصفحات أوائل تتحوّل إلى بوستر جاهز للطباعة، ولحظات تُعرض كالقصص. صمّمه ممرض عناية مركزة لسنة أولى أهدأ. |
+| الإطلاق (الآن) | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by a pediatrician for calmer first years. | جديد: مخطط تسنين لطيف، وصفحات أوائل تتحوّل إلى بوستر جاهز للطباعة، ولحظات تُعرض كالقصص. صمّمه طبيب أطفال لسنة أولى أهدأ. |
 | رمضان 2027 (يبدأ قرابة 8 فبراير) | Baby's first Ramadan? Save it as a moment — photos, videos and the date — and keep it on their first-year poster. | أول رمضان لطفلك؟ احفظه كلحظة بالصور والفيديو والتاريخ، واجعله صفحة في بوستر سنته الأولى. |
 | عيد الأم بريطانيا (7 مارس 2027) | Mother's Day gift idea: a print-ready poster of your baby's first year, made from every first you saved. | — |
 | عيد الأم العربي (21 مارس) | — | أجمل هدية لأم جديدة: بوستر سنة طفلها الأولى، من كل «أول مرة» حفظتها. |

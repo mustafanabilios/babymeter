@@ -35,7 +35,7 @@
 | الشهري | Monthly · $2.99/month · Cancel anytime | شهري · 2.99$/شهر · ألغِ متى شئت |
 | مدى الحياة | Or pay once · Lifetime $49.99 | أو ادفع مرة واحدة · مدى الحياة 49.99$ |
 | الخط الزمني | Today: everything unlocked · Day 5: we remind you · Day 7: plan starts | اليوم: كل شيء مفتوح · اليوم 5: نذكّرك · اليوم 7: تبدأ الخطة |
-| الثقة | Made by an ICU nurse · AAP, CDC & WHO · Safety signs free | من ممرض عناية مركزة · AAP وCDC وWHO · علامات الخطر مجانية دائمًا |
+| الثقة | Made by a pediatrician · AAP, CDC & WHO · Safety signs free | من طبيب أطفال · AAP وCDC وWHO · علامات الخطر مجانية دائمًا |
 | الزر | Start my 7 free days | ابدأ 7 أيام مجانًا |
 | تحت الزر | Then $19.99 a year. Cancel anytime in Settings. | ثم 19.99$ سنويًا. ألغِ في أي وقت من الإعدادات. |
 

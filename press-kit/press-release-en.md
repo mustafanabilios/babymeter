@@ -1,8 +1,8 @@
 # FOR IMMEDIATE RELEASE
 
-## ICU nurse launches BabyMeter 2.0, a calm baby tracker that turns a baby's first year into stories and a poster
+## Pediatrician launches BabyMeter 2.0, a calm baby tracker that turns a baby's first year into stories and a poster
 
-**[City], [Date]** — BabyMeter 2.0 is out on the App Store. Built by Mustafa Nabil, an ICU nurse and a father, the app combines a calm daily baby tracker with a baby book that parents actually finish.
+**[City], [Date]** — BabyMeter 2.0 is out on the App Store. Built by Mustafa Nabil, a pediatrician and a father, the app combines a calm daily baby tracker with a baby book that parents actually finish.
 
 **What's new in 2.0**
 
@@ -12,7 +12,7 @@
 - **Calm answers at 3 a.m.** 46 "is this normal?" answers built on AAP, CDC and WHO guidance, with clear signs for when to call a doctor. Warning signs are always free.
 - **Growth on WHO curves, CDC milestone checklists, partner sharing through iCloud and a Home Screen widget.**
 
-> "As an ICU nurse I see how much calm, clear information matters. As a dad I didn't want to lose a single first. BabyMeter is the app I wanted for my own son." — Mustafa Nabil, founder
+> "As a pediatrician I see how much calm, clear information matters. As a dad I didn't want to lose a single first. BabyMeter is the app I wanted for my own son." — Mustafa Nabil, founder
 
 [Optional line, if you want to share it: Mustafa built and ships the app entirely from his iPhone.]
 

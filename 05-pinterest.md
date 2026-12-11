@@ -12,7 +12,7 @@
 
 | الملف | العنوان | الوصف المقترح |
 |---|---|---|
-| pin-poster.png | Baby's first year poster | Turn your baby's firsts into a print-ready 8×10 poster. Free app, made by an ICU nurse. |
+| pin-poster.png | Baby's first year poster | Turn your baby's firsts into a print-ready 8×10 poster. Free app, made by a pediatrician. |
 | pin-teeth.png | Baby teeth chart | Track every tooth with its date, and see which come next. |
 | pin-moments.png | First steps, kept as a story | Save photos and videos of every moment, played like stories. |
 | pin-widget.png | His age on your Home Screen | A calm baby widget with your baby's photo and this week's guide. |

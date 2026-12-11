@@ -8,7 +8,7 @@
 | الاسم | BabyMeter: Baby Tracker & Book |
 | العنوان الفرعي | Milestones, Teething & Firsts |
 | الكلمات | `newborn,journal,diary,memory,growth,chart,feeding,diaper,sleep,log,teeth,photo,keepsake,development` |
-| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by an ICU nurse for calmer first years. |
+| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by a pediatrician for calmer first years. |
 
 ## en-CA
 
@@ -17,7 +17,7 @@
 | الاسم | BabyMeter: Baby Tracker & Book |
 | العنوان الفرعي | Milestones, Teething & Firsts |
 | الكلمات | `newborn,journal,diary,memory,growth,chart,feeding,diaper,sleep,log,teeth,photo,keepsake,development` |
-| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by an ICU nurse for calmer first years. |
+| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by a pediatrician for calmer first years. |
 
 ## en-GB
 
@@ -26,7 +26,7 @@
 | الاسم | BabyMeter: Baby Tracker & Book |
 | العنوان الفرعي | Milestones, Teething & Firsts |
 | الكلمات | `newborn,journal,diary,memory,growth,chart,feeding,nappy,sleep,log,teeth,photo,keepsake,development` |
-| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by an ICU nurse for calmer first years. |
+| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by a pediatrician for calmer first years. |
 
 ## en-AU
 
@@ -35,7 +35,7 @@
 | الاسم | BabyMeter: Baby Tracker & Book |
 | العنوان الفرعي | Milestones, Teething & Firsts |
 | الكلمات | `newborn,journal,diary,memory,growth,chart,feeding,nappy,sleep,log,teeth,photo,keepsake,development` |
-| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by an ICU nurse for calmer first years. |
+| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by a pediatrician for calmer first years. |
 
 ## es-MX
 
@@ -44,7 +44,7 @@
 | الاسم | BabyMeter: Baby Journal & Log |
 | العنوان الفرعي | First-Year Milestone Checklist |
 | الكلمات | `infant,toddler,cdc,who,percentile,weight,height,tummy,time,crying,normal,mom,dad,parenting,weekly` |
-| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by an ICU nurse for calmer first years. |
+| النص الترويجي | New: a gentle teething chart, Firsts that become a print-ready poster, and moments that play like stories. Made by a pediatrician for calmer first years. |
 
 ## ar-SA
 
@@ -53,14 +53,14 @@
 | الاسم | BabyMeter: متابعة نمو الطفل |
 | العنوان الفرعي | مراحل النمو، التسنين، الذكريات |
 | الكلمات | `رضيع,مولود,طفلي,اسنان,تسنين,رضاعة,حفاضات,نوم,وزن,طول,تطور,البوم,يوميات,مذكرات,صور,بيبي,امومة,اطفال` |
-| النص الترويجي | جديد: مخطط تسنين لطيف، وصفحات أوائل تتحوّل إلى بوستر جاهز للطباعة، ولحظات تُعرض كالقصص. صمّمه ممرض عناية مركزة لسنة أولى أهدأ. |
+| النص الترويجي | جديد: مخطط تسنين لطيف، وصفحات أوائل تتحوّل إلى بوستر جاهز للطباعة، ولحظات تُعرض كالقصص. صمّمه طبيب أطفال لسنة أولى أهدأ. |
 
 ## الوصف (EN)
 
 ```
 BabyMeter is a calm baby tracker and a baby book in one app. Log the day in a tap, check what is normal for your baby's age, follow milestones and teeth, and keep every first as a story, a reel and a poster you can print.
 
-Made by an ICU nurse, for calmer first years.
+Made by a pediatrician, for calmer first years.
 
 TODAY
 • Log feeds (left, right or bottle), wet and dirty diapers, and sleep with one tap
@@ -108,7 +108,7 @@ BabyMeter is for information and keepsakes. It is not a medical device and does 
 ```
 BabyMeter متتبّع هادئ لطفلك وألبوم ذكريات في تطبيق واحد. سجّل يومه بلمسة، واعرف ما هو الطبيعي لعمره، وتابع مهاراته وأسنانه، واحفظ كل «أول مرة» كقصة وعرض وبوستر جاهز للطباعة.
 
-صمّمه ممرض عناية مركزة، لسنة أولى أهدأ.
+صمّمه طبيب أطفال، لسنة أولى أهدأ.
 
 اليوم
 • سجّل الرضعات (يسار أو يمين أو رضّاعة) والحفاضات المبللة والمتسخة والنوم بلمسة واحدة
