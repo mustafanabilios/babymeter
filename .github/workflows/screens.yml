@@ -64,11 +64,10 @@ jobs:
           }
           shoot warmup 15 -BMOnboardingStep 0
           for lang in en ar; do
-            for step in 0 1 2 3 4 5 6 7 8 9; do
-              shoot "$lang-onboarding-$step" 7 -BMOnboardingStep $step -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+            for v in A B; do
+              shoot "$lang-paywall-$v-1" 8 -BMPaywall $v -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+              shoot "$lang-paywall-$v-2" 8 -BMPaywall $v -BMScrollEnd 1 -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
             done
-            shoot "$lang-paywall-A" 8 -BMPaywall A -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
-            shoot "$lang-paywall-B" 8 -BMPaywall B -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
           done
           cp ~/Library/Logs/DiagnosticReports/*BabyMeter* out/ 2>/dev/null || true
           rm -f out/*.txt out/warmup.png
