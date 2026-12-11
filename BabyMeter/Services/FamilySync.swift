@@ -75,9 +75,11 @@ final class FamilyActivity: @unchecked Sendable {
     }
 
     func start() {
-        lock.lock(); defer { lock.unlock() }
-        guard !started else { return }
+        // NSLock isn't recursive: release it before `process()` takes it again.
+        lock.lock()
+        if started { lock.unlock(); return }
         started = true
+        lock.unlock()
         NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange,
                                                object: Persistence.shared.container.persistentStoreCoordinator,
                                                queue: nil) { [weak self] _ in self?.process() }

@@ -193,7 +193,7 @@ final class PlusStore: NSObject, PurchasesDelegate {
     }
 
     var litePerMonth: String? {
-        guard let product = liteProduct else { return nil }
+        guard let product = liteProduct else { return ScreenshotMode.isActive ? "$0.83" : nil }
         let monthly = (product.price as NSDecimalNumber).doubleValue / 12
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
@@ -231,11 +231,16 @@ final class PlusStore: NSObject, PurchasesDelegate {
 
     // MARK: Display helpers
 
-    func price(_ plan: PlanKind) -> String? { packages[plan]?.storeProduct.localizedPriceString }
+    func price(_ plan: PlanKind) -> String? { packages[plan]?.storeProduct.localizedPriceString ?? ScreenshotMode.price(plan) }
+
+    /// Whether a plan can be shown (real package, or sample in screenshot mode).
+    func hasPlan(_ plan: PlanKind) -> Bool { packages[plan] != nil || ScreenshotMode.price(plan) != nil }
+
+    var litePrice: String? { liteProduct?.localizedPriceString ?? (ScreenshotMode.isActive ? "$9.99" : nil) }
 
     /// "3.33 / month" for the yearly plan.
     var annualPerMonth: String? {
-        guard let product = packages[.annual]?.storeProduct else { return nil }
+        guard let product = packages[.annual]?.storeProduct else { return ScreenshotMode.isActive ? "$1.67" : nil }
         let monthly = (product.price as NSDecimalNumber).doubleValue / 12
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
@@ -246,13 +251,14 @@ final class PlusStore: NSObject, PurchasesDelegate {
     /// Percentage saved by paying yearly instead of monthly.
     var annualSavings: Int? {
         guard let annual = packages[.annual]?.storeProduct.price,
-              let monthly = packages[.monthly]?.storeProduct.price else { return nil }
+              let monthly = packages[.monthly]?.storeProduct.price else { return ScreenshotMode.isActive ? 44 : nil }
         let a = (annual as NSDecimalNumber).doubleValue, m = (monthly as NSDecimalNumber).doubleValue * 12
         guard m > 0, a < m else { return nil }
         return Int(((1 - a / m) * 100).rounded())
     }
 
     func trialDays(_ plan: PlanKind) -> Int? {
+        if ScreenshotMode.isActive && packages.isEmpty { return plan == .annual ? 7 : nil }
         guard trialEligible[plan] == true,
               let discount = packages[plan]?.storeProduct.introductoryDiscount,
               discount.paymentMode == .freeTrial else { return nil }

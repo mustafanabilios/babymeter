@@ -100,7 +100,12 @@ struct RootView: View {
     var body: some View {
         @Bindable var state = state
         Group {
-            if !state.hasOnboarded {
+            if let variant = ScreenshotMode.paywall {
+                PaywallView(reason: .settings, babyName: ScreenshotMode.sampleName,
+                            photo: ScreenshotMode.photos.last) { _ = variant }
+            } else if ScreenshotMode.onboardingStep != nil {
+                OnboardingFlow()
+            } else if !state.hasOnboarded {
                 if let baby = babies.first {
                     JoinFamilyView(baby: baby)
                 } else {

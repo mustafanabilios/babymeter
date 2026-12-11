@@ -24,12 +24,13 @@ struct PaywallView: View {
 
     /// B needs its own product; until it's available everyone sees A.
     private var shown: PaywallVariant {
-        PaywallExperiment.variant == .simple && store.liteProduct != nil ? .simple : .keepsake
+        if let forced = ScreenshotMode.paywall { return forced }
+        return PaywallExperiment.variant == .simple && store.liteProduct != nil ? .simple : .keepsake
     }
 
     var body: some View {
         Group {
-            if !ready && PaywallExperiment.variant == .simple && store.liteProduct == nil {
+            if !ready && ScreenshotMode.paywall == nil && PaywallExperiment.variant == .simple && store.liteProduct == nil {
                 ZStack { BreathingBackground(); ProgressView() }
             } else if shown == .simple {
                 SimplePaywall(reason: reason, babyName: babyName ?? activeBaby?.displayName, onFinish: onFinish)
@@ -99,8 +100,8 @@ struct KeepsakePaywall: View {
 
     /// Up to three of the baby's own photos (newest memories first, then the profile photo).
     private var keepsakePhotos: [UIImage] {
-        var data = Array((baby?.allPhotos.map { $0.data } ?? []).prefix(2))
-        if let photo { data.append(photo) }
+        var data = ScreenshotMode.photos.isEmpty ? Array((baby?.allPhotos.map { $0.data } ?? []).prefix(2)) : Array(ScreenshotMode.photos.prefix(2))
+        if let photo { data.append(photo) } else if ScreenshotMode.photos.count > 2 { data.append(ScreenshotMode.photos[2]) }
         return data.prefix(3).compactMap { ImageTools.downscaled($0, maxSide: 500).map { UIImage(cgImage: $0) } }
     }
 
@@ -214,7 +215,7 @@ struct KeepsakePaywall: View {
             }
             HStack(spacing: 10) {
                 ForEach([PlanKind.annual, .monthly]) { kind in
-                    if store.packages[kind] != nil { planTile(kind) }
+                    if store.hasPlan(kind) { planTile(kind) }
                 }
             }
         }
@@ -575,11 +576,11 @@ struct SimplePaywall: View {
                 if store.isPurchasing {
                     ProgressView().tint(.white)
                 } else {
-                    Text(tr("Get Plus · \(store.liteProduct?.localizedPriceString ?? "") a year", "احصل على بلس · \(store.liteProduct?.localizedPriceString ?? "") سنويًا"))
+                    Text(tr("Get Plus · \(store.litePrice ?? "") a year", "احصل على بلس · \(store.litePrice ?? "") سنويًا"))
                 }
             }
             .buttonStyle(PrimaryButtonStyle(tint: Palette.ink))
-            .disabled(store.liteProduct == nil || store.isPurchasing)
+            .disabled(store.litePrice == nil || store.isPurchasing)
 
             Text(tr("Billed once a year. Renews until cancelled. Cancel anytime in Settings.",
                     "يُدفع مرة في السنة، ويتجدد حتى الإلغاء. ألغِ متى شئت من الإعدادات."))
@@ -587,7 +588,7 @@ struct SimplePaywall: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Palette.inkSoft)
 
-            if store.packages[.monthly] != nil, let monthly = store.price(.monthly) {
+            if store.hasPlan(.monthly), let monthly = store.price(.monthly) {
                 Button {
                     Task {
                         if await store.purchase(.monthly) {

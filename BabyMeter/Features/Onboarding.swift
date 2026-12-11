@@ -12,19 +12,19 @@ struct OnboardingFlow: View {
     @Environment(PlusStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var step: Step = .welcome
+    @State private var step: Step = ScreenshotMode.onboardingStep.flatMap(Step.init(rawValue:)) ?? .welcome
     @State private var forward = true
 
     // Draft
-    @State private var babyName = ""
-    @State private var birthDate = Date.now
+    @State private var babyName = ScreenshotMode.isActive ? ScreenshotMode.sampleName : ""
+    @State private var birthDate = ScreenshotMode.isActive ? Calendar.current.date(byAdding: .day, value: -348, to: .now) ?? .now : Date.now
     @State private var bornEarly = false
     @State private var weeks = 34
     @State private var isGirl = true
-    @State private var photo: Data?
-    @State private var concerns: Set<Concern> = []
+    @State private var photo: Data? = ScreenshotMode.photos.last
+    @State private var concerns: Set<Concern> = ScreenshotMode.isActive ? [.memories, .development] : []
     @State private var role: ParentRole = .mom
-    @State private var parentName = ""
+    @State private var parentName = ScreenshotMode.isActive ? "Mustafa" : ""
 
     private var draftAge: BabyAge { BabyAge(birthDate: birthDate, gestationalWeeks: bornEarly ? weeks : 40) }
     private var name: String {
