@@ -27,11 +27,37 @@ jobs:
           fi
       - name: Production schema before
         run: xcrun cktool export-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment production --output-file prod-before.ckdb && grep -c "RECORD TYPE" prod-before.ckdb || true
-      - name: Validate
-        run: xcrun cktool validate-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --file cloudkit/schema.ckdb
-      - name: Import into Development
-        run: xcrun cktool import-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --file cloudkit/schema.ckdb
+      - name: Add the share record type, validate and import
+        run: |
+          set +e
+          sys='        "___createTime"              TIMESTAMP,
+                  "___createdBy"               REFERENCE,
+                  "___etag"                    STRING,
+                  "___modTime"                 TIMESTAMP,
+                  "___modifiedBy"              REFERENCE,
+                  "___recordID"                REFERENCE QUERYABLE,'
+          fields='        "cloudkit.thumbnailImageData" BYTES,
+                  "cloudkit.title"             STRING,
+                  "cloudkit.type"              STRING,'
+          grants='        GRANT WRITE TO "_creator",
+                  GRANT CREATE TO "_icloud",
+                  GRANT READ TO "_world"
+              );'
+          n=0
+          for name in '"cloudkit.share"' 'cloudkit.share'; do
+            for f in yes no; do
+              n=$((n+1)); out="variant$n.ckdb"
+              { cat cloudkit/schema.ckdb; echo; echo "    RECORD TYPE $name ("; echo "$sys"; [ $f = yes ] && echo "$fields"; echo "$grants"; } > "$out"
+              echo "=== variant $n: name=$name fields=$f"
+              if xcrun cktool validate-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --file "$out"; then
+                tail -22 "$out"
+                xcrun cktool import-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --file "$out" && echo "IMPORTED variant $n" && exit 0
+              fi
+            done
+          done
+          echo "::error::No variant validated"; exit 1
       - name: Development schema after
         run: |
           xcrun cktool export-schema --team-id "$TEAM_ID" --container-id "$CONTAINER" --environment development --output-file dev-after.ckdb
           grep "RECORD TYPE" dev-after.ckdb
+          grep -A16 "cloudkit.share" dev-after.ckdb || true
