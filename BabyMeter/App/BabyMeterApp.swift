@@ -198,6 +198,9 @@ struct MainTabs: View {
     var body: some View {
         @Bindable var state = state
         ZStack(alignment: .bottom) {
+            // One still sheet of paper under every tab. While pages cross-fade (and scale and blur),
+            // this keeps the paper showing through instead of the bare white window.
+            PaperBackground()
             ZStack {
                 ForEach(MainTab.allCases) { tab in
                     // The selected tab always renders, even if it was chosen before this view appeared
