@@ -66,7 +66,7 @@ enum ScreenshotMode {
             let t = persistence.make(ToothRecord.self, for: baby)
             t.uuid = UUID(); t.toothID = id; t.date = day(200 + i * 30); t.createdAt = t.date
         }
-        for milestone in Milestone.all where milestone.months <= 9 {
+        for milestone in Milestones.all where milestone.months <= 9 {
             let c = persistence.make(MilestoneCheck.self, for: baby)
             c.uuid = UUID(); c.milestoneID = milestone.id; c.status = MilestoneAnswer.yes.rawValue; c.date = day(milestone.months * 30)
         }
