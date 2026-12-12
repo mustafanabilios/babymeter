@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: redesign-v2
+          ref: hikaya
       - uses: actions/checkout@v4
         with:
           path: tools
@@ -62,11 +62,15 @@ jobs:
             xcrun simctl io "$UDID" screenshot "out/$name.png"
             xcrun simctl spawn "$UDID" launchctl list | grep -i babymeter > "out/$name.running.txt" || echo "NOT RUNNING" > "out/$name.running.txt"
           }
-          shoot warmup 15 -BMOnboardingStep 0
-          for lang in en ar; do
-            for v in A B; do
-              shoot "$lang-paywall-$v-1" 8 -BMPaywall $v -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
-              shoot "$lang-paywall-$v-2" 8 -BMPaywall $v -BMScrollEnd 1 -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+          shoot warmup 15 -BMDemo today
+          for mode in light dark; do
+            xcrun simctl ui "$UDID" appearance $mode
+            for lang in en ar; do
+              for tab in today memories grow guide; do
+                shoot "$mode-$lang-$tab" 9 -BMDemo $tab -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+              done
+              shoot "$mode-$lang-paywall-A" 8 -BMPaywall A -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+              shoot "$mode-$lang-onboarding" 8 -BMOnboardingStep 0 -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
             done
           done
           cp ~/Library/Logs/DiagnosticReports/*BabyMeter* out/ 2>/dev/null || true
