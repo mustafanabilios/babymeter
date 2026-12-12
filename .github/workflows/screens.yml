@@ -63,14 +63,28 @@ jobs:
             xcrun simctl spawn "$UDID" launchctl list | grep -i babymeter > "out/$name.running.txt" || echo "NOT RUNNING" > "out/$name.running.txt"
           }
           shoot warmup 15 -BMDemo today
+          record() { # name, args...
+            name=$1; shift
+            xcrun simctl terminate "$UDID" "$BID" || true
+            sleep 1
+            xcrun simctl io "$UDID" recordVideo --codec=h264 --force "out/$name.mp4" &
+            REC=$!
+            sleep 1.5
+            xcrun simctl launch "$UDID" "$BID" "$@"
+            sleep 5
+            kill -INT $REC; wait $REC || true
+          }
+          for mode in light dark; do
+            xcrun simctl ui "$UDID" appearance $mode
+            record "splash-$mode-en" -BMSplashDemo -BMDemo today -AppleLanguages "(en)" -AppleLocale en_US
+            record "splash-$mode-ar" -BMSplashDemo -BMDemo today -AppleLanguages "(ar)" -AppleLocale ar_US
+          done
           for mode in light dark; do
             xcrun simctl ui "$UDID" appearance $mode
             for lang in en ar; do
-              for tab in today memories grow guide; do
+              for tab in memories grow guide; do
                 shoot "$mode-$lang-$tab" 9 -BMDemo $tab -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
               done
-              shoot "$mode-$lang-paywall-A" 8 -BMPaywall A -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
-              shoot "$mode-$lang-onboarding" 8 -BMOnboardingStep 0 -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
             done
           done
           cp ~/Library/Logs/DiagnosticReports/*BabyMeter* out/ 2>/dev/null || true
