@@ -172,9 +172,9 @@ for lang in ("en", "ar"):
     for dev in ("iphone", "ipad"):
         for fr in FRAMES[dev]:
             name = f"{lang}-{dev}-{fr}"
-            ids[name] = upload(os.path.join(SHOTS, name + ".png"), "APP_SCREENSHOTS_AND_PREVIEWS", f"v5 {name}")
+            ids[name] = upload(os.path.join(SHOTS, name + ".png"), "APP_SCREENSHOTS_AND_PREVIEWS", f"v5b {name}")
     name = f"creative-universal-16x9-{lang}"
-    ids[name] = upload(os.path.join(SHOTS, name + ".png"), "CREATIVE_ASSETS", f"v5 {name}")
+    ids[name] = upload(os.path.join(SHOTS, name + ".png"), "CREATIVE_ASSETS", f"v5b {name}")
 note(f"uploaded or reused {sum(1 for v in ids.values() if v)} of {len(ids)} images")
 
 deadline = time.time() + 900
