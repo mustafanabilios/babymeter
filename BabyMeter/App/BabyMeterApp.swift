@@ -9,6 +9,8 @@ import UserNotifications
 struct BabyMeterApp: App {
     /// The storybook opening plays on every cold launch (never in the screenshot workflow).
     @State private var showSplash = !ScreenshotMode.isActive || ScreenshotMode.splashDemo
+    /// The app's screens are built only once the splash is up, so the first frame is instant.
+    @State private var rootReady = ScreenshotMode.isActive && !ScreenshotMode.splashDemo
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var state = AppState.shared
     @State private var store = PlusStore.shared
@@ -27,15 +29,28 @@ struct BabyMeterApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                RootView()
-                    .environment(\.managedObjectContext, persistence.viewContext)
-                    .environment(state)
-                    .environment(store)
-                    .task { await store.start() }
+                if rootReady {
+                    RootView()
+                        .environment(\.managedObjectContext, persistence.viewContext)
+                        .environment(state)
+                        .environment(store)
+                        .task { await store.start() }
+                }
                 if showSplash {
-                    SplashView { showSplash = false }
+                    SplashView(onReady: { rootReady = true }) { showSplash = false }
                         .environment(\.layoutDirection, state.layoutDirection)
                         .zIndex(1)
+                }
+            }
+            // Widget links are handled here, not in RootView, so a cold launch from a widget
+            // still lands on the right tab while the splash plays.
+            .onOpenURL { url in
+                guard url.scheme == "babymeter" else { return }
+                switch url.host {
+                case "grow": state.selectedTab = .grow
+                case "guide": state.selectedTab = .guide
+                case "memories": state.selectedTab = .memories
+                default: state.selectedTab = .today
                 }
             }
         }
@@ -162,15 +177,6 @@ struct RootView: View {
             state.selectedBabyURI = joined.objectID.uriRepresentation().absoluteString
         }
         .task(id: state.displayAuthor) { FamilyActivity.myAuthor = state.displayAuthor }
-        .onOpenURL { url in
-            guard url.scheme == "babymeter" else { return }
-            switch url.host {
-            case "grow": state.selectedTab = .grow
-            case "guide": state.selectedTab = .guide
-            case "memories": state.selectedTab = .memories
-            default: state.selectedTab = .today
-            }
-        }
         .task { await Account.verify(state: state) }
     }
 

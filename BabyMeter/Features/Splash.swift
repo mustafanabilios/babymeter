@@ -2,18 +2,19 @@ import SwiftUI
 
 /// The opening of the storybook. On a cold launch:
 ///  1. watercolour washes bloom across the paper, like ink on wet paper;
-///  2. a watercolour dawn rises in the middle;
+///  2. the watercolour dawn is already up, the twin of the launch screen, so iOS hands over invisibly;
 ///  3. the meter ring draws itself while the honey dot rides its tip and lands with a soft tap;
 ///  4. the sleeping baby appears, its eyes and smile drawn in, its curl last, then it takes a breath;
 ///  5. "BabyMeter" writes itself letter by letter over "Every baby is a story";
 ///  6. the dawn spreads to fill the screen and the app shows through, as if the book opened.
 /// Tap anywhere to skip. With Reduce Motion it is a short, still crossfade.
 struct SplashView: View {
+    /// Called once the splash is on screen: the app builds behind it while it plays.
+    var onReady: () -> Void = {}
     var onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bloom = false
-    @State private var dawn = false
     @State private var ring: CGFloat = 0
     @State private var face = false
     @State private var eyes: CGFloat = 0
@@ -40,29 +41,28 @@ struct SplashView: View {
                 .scaleEffect(bloom ? 1 : 0.72)
                 .opacity(bloom ? 1 : 0)
 
-                VStack(spacing: 30) {
-                    ZStack {
-                        DawnDisc()
-                            .scaleEffect(opening ? reach : (dawn ? 1 : 0.4))
-                            .opacity(dawn ? (opening ? 0 : 1) : 0)
-                        mark
-                            .opacity(opening ? 0 : 1)
-                            .scaleEffect(opening ? 1.15 : 1)
-                    }
-                    .frame(width: markSize, height: markSize)
-
-                    VStack(spacing: 6) {
-                        wordmark
-                        Text(tr("Every baby is a story", "كل طفل حكاية"))
-                            .font(.serif(.title3, weight: .medium))
-                            .foregroundStyle(Palette.inkSoft)
-                            .opacity(word ? 1 : 0)
-                            .offset(y: word ? 0 : 8)
-                            .animation(.easeOut(duration: 0.5).delay(0.25), value: word)
-                    }
-                    .opacity(opening ? 0 : 1)
+                // The dawn sits exactly at the centre of the screen, like the launch screen's image.
+                ZStack {
+                    DawnDisc()
+                        .scaleEffect(opening ? reach : 1)
+                        .opacity(opening ? 0 : 1)
+                    mark
+                        .opacity(opening ? 0 : 1)
+                        .scaleEffect(opening ? 1.15 : 1)
                 }
-                .offset(y: -20)
+                .frame(width: markSize, height: markSize)
+
+                VStack(spacing: 6) {
+                    wordmark
+                    Text(tr("Every baby is a story", "كل طفل حكاية"))
+                        .font(.serif(.title3, weight: .medium))
+                        .foregroundStyle(Palette.inkSoft)
+                        .opacity(word ? 1 : 0)
+                        .offset(y: word ? 0 : 8)
+                        .animation(.easeOut(duration: 0.5).delay(0.25), value: word)
+                }
+                .opacity(opening ? 0 : 1)
+                .offset(y: markSize / 2 + 76)
             }
             .opacity(finished ? 0 : 1)
         }
@@ -122,16 +122,18 @@ struct SplashView: View {
 
     @MainActor
     private func play() async {
+        // First frame is the launch screen's twin. Let the app build behind it now, while
+        // nothing moves, so any work on the main thread can't make the animation stutter.
+        try? await Task.sleep(for: .seconds(0.05))
+        onReady()
+        try? await Task.sleep(for: .seconds(0.12))
         if reduceMotion {
-            bloom = true; dawn = true; ring = 1; face = true; eyes = 1; curl = 1; word = true
-            try? await Task.sleep(for: .seconds(0.9))
+            bloom = true; ring = 1; face = true; eyes = 1; curl = 1; word = true
+            try? await Task.sleep(for: .seconds(0.8))
             open()
             return
         }
-        withAnimation(.easeOut(duration: 1.0)) { bloom = true }
-        try? await Task.sleep(for: .seconds(0.1))
-        withAnimation(.spring(response: 0.6, dampingFraction: 0.72)) { dawn = true }
-        try? await Task.sleep(for: .seconds(0.2))
+        withAnimation(.easeOut(duration: 0.9)) { bloom = true }
         withAnimation(.timingCurve(0.35, 0, 0.15, 1, duration: 0.8)) { ring = 1 }
         try? await Task.sleep(for: .seconds(0.25))
         withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { face = true }
