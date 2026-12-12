@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TASK: listing
+      TASK: apply
+      ONLY: copy
       APP_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
