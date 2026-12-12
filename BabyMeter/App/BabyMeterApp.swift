@@ -194,7 +194,9 @@ struct MainTabs: View {
         ZStack(alignment: .bottom) {
             ZStack {
                 ForEach(MainTab.allCases) { tab in
-                    if visited.contains(tab) {
+                    // The selected tab always renders, even if it was chosen before this view appeared
+                    // (a notification tap at launch, or the screenshot demo).
+                    if visited.contains(tab) || tab == state.selectedTab {
                         let active = tab == state.selectedTab
                         page(tab)
                             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 78) }
