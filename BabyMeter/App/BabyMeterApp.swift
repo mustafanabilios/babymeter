@@ -7,6 +7,8 @@ import UserNotifications
 
 @main
 struct BabyMeterApp: App {
+    /// The storybook opening plays on every cold launch (never in the screenshot workflow).
+    @State private var showSplash = !ScreenshotMode.isActive || ScreenshotMode.splashDemo
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var state = AppState.shared
     @State private var store = PlusStore.shared
@@ -24,11 +26,18 @@ struct BabyMeterApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(\.managedObjectContext, persistence.viewContext)
-                .environment(state)
-                .environment(store)
-                .task { await store.start() }
+            ZStack {
+                RootView()
+                    .environment(\.managedObjectContext, persistence.viewContext)
+                    .environment(state)
+                    .environment(store)
+                    .task { await store.start() }
+                if showSplash {
+                    SplashView { showSplash = false }
+                        .environment(\.layoutDirection, state.layoutDirection)
+                        .zIndex(1)
+                }
+            }
         }
     }
 }

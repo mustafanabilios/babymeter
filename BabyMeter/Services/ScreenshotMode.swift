@@ -18,7 +18,9 @@ enum ScreenshotMode {
     static let scrollToEnd = args.contains("-BMScrollEnd")
     /// -BMDemo today|grow|guide|memories opens that tab with a sample baby (Simulator only).
     static let demoTab: MainTab? = value("BMDemo").flatMap(MainTab.init(rawValue:))
-    static var isActive: Bool { onboardingStep != nil || paywall != nil || demoTab != nil }
+    /// -BMSplashDemo plays the launch splash in the Simulator (for recording it).
+    static let splashDemo = args.contains("-BMSplashDemo")
+    static var isActive: Bool { onboardingStep != nil || paywall != nil || demoTab != nil || splashDemo }
 
     static let photos: [Data] = (ProcessInfo.processInfo.environment["BM_PHOTOS"] ?? "")
         .split(separator: ",")
