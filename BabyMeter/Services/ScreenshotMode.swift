@@ -58,23 +58,23 @@ enum ScreenshotMode {
                                              ("laugh", 110, nil), ("steps", 340, photos.first)]
         for (kind, d, photo) in firsts {
             let f = persistence.make(FirstMoment.self, for: baby)
-            f.uuid = UUID(); f.kind = kind; f.date = day(d); f.photo = photo; f.createdAt = day(d); f.createdBy = "Mom"
+            f.baby = baby; f.uuid = UUID(); f.kind = kind; f.date = day(d); f.photo = photo; f.createdAt = day(d); f.createdBy = "Mom"
         }
         for (i, photo) in photos.enumerated() {
             let m = persistence.make(Moment.self, for: baby)
-            m.uuid = UUID(); m.date = day(300 + i * 15); m.photo = photo; m.createdAt = m.date; m.createdBy = "Dad"
+            m.baby = baby; m.uuid = UUID(); m.date = day(300 + i * 15); m.photo = photo; m.createdAt = m.date; m.createdBy = "Dad"
         }
         for (i, id) in ["O", "P", "E", "F", "D"].enumerated() {
             let t = persistence.make(ToothRecord.self, for: baby)
-            t.uuid = UUID(); t.toothID = id; t.date = day(200 + i * 30); t.createdAt = t.date
+            t.baby = baby; t.uuid = UUID(); t.toothID = id; t.date = day(200 + i * 30); t.createdAt = t.date
         }
         for milestone in Milestones.all where milestone.months <= 9 {
             let c = persistence.make(MilestoneCheck.self, for: baby)
-            c.uuid = UUID(); c.milestoneID = milestone.id; c.status = MilestoneAnswer.yes.rawValue; c.date = day(milestone.months * 30)
+            c.baby = baby; c.uuid = UUID(); c.milestoneID = milestone.id; c.status = MilestoneAnswer.yes.rawValue; c.date = day(milestone.months * 30)
         }
         for (i, (w, l)) in [(3.4, 50.0), (5.6, 58.0), (7.4, 65.0), (8.6, 70.5), (9.4, 74.0)].enumerated() {
             let g = persistence.make(GrowthEntry.self, for: baby)
-            g.uuid = UUID(); g.date = day(i * 80); g.weightKg = w; g.lengthCm = l
+            g.baby = baby; g.uuid = UUID(); g.date = day(i * 80); g.weightKg = w; g.lengthCm = l
         }
         persistence.save()
     }
