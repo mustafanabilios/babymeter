@@ -79,14 +79,6 @@ jobs:
             record "splash-$mode-en" -BMSplashDemo -BMDemo today -AppleLanguages "(en)" -AppleLocale en_US
             record "splash-$mode-ar" -BMSplashDemo -BMDemo today -AppleLanguages "(ar)" -AppleLocale ar_US
           done
-          for mode in light dark; do
-            xcrun simctl ui "$UDID" appearance $mode
-            for lang in en ar; do
-              for tab in memories grow guide; do
-                shoot "$mode-$lang-$tab" 9 -BMDemo $tab -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
-              done
-            done
-          done
           cp ~/Library/Logs/DiagnosticReports/*BabyMeter* out/ 2>/dev/null || true
           rm -f out/*.txt out/warmup.png
           ls -la out
