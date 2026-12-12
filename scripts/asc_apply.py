@@ -168,7 +168,8 @@ def upload(path, category, ref):
 
 
 ids = {}
-for lang in ("en", "ar"):
+MARKETS = sorted({v["shots"] for v in L["locales"].values()})
+for lang in MARKETS:
     for dev in ("iphone", "ipad"):
         for fr in FRAMES[dev]:
             name = f"{lang}-{dev}-{fr}"
@@ -177,7 +178,7 @@ for lang in ("en", "ar"):
     ids[name] = upload(os.path.join(SHOTS, name + ".png"), "CREATIVE_ASSETS", f"v5b {name}")
 note(f"uploaded or reused {sum(1 for v in ids.values() if v)} of {len(ids)} images")
 
-deadline = time.time() + 900
+deadline = time.time() + 1800
 pending = {k: v for k, v in ids.items() if v}
 while pending and time.time() < deadline:
     for k, iid in list(pending.items()):
