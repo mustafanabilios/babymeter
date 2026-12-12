@@ -277,7 +277,12 @@ struct SettingsView: View {
         shareError = nil
         defer { isPreparingShare = false }
         do {
-            let (created, _) = try await persistence.shareBaby(baby, inviter: state.displayAuthor)
+            var (created, _) = try await persistence.shareBaby(baby, inviter: state.displayAuthor)
+            // iCloud can take a few seconds to issue the link for a brand-new share.
+            for _ in 0..<3 where created.url == nil {
+                try await Task.sleep(for: .seconds(2))
+                (created, _) = try await persistence.shareBaby(baby, inviter: state.displayAuthor)
+            }
             share = created
             guard let url = created.url else {
                 shareError = tr("iCloud didn't return a link yet. Try again in a moment.", "لم يُرجع iCloud رابطًا بعد. حاول بعد لحظة.")

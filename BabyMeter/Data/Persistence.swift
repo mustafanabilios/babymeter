@@ -158,8 +158,16 @@ final class Persistence {
             share = created
         }
         guard let store = privateStore else { return (share, ckContainer) }
+        // A share made while the iCloud schema was missing can sit on this phone without a link.
+        // Ask iCloud for its copy first; if it has none yet, save it again below so iCloud issues one.
+        if share.url == nil,
+           let server = try? await ckContainer.privateCloudDatabase.record(for: share.recordID) as? CKShare,
+           server.url != nil {
+            share = server
+        }
         let title = tr("\(baby.displayName) on BabyMeter", "\(baby.displayName) على بيبي ميتر")
-        let needsUpdate = share.publicPermission != .readWrite
+        let needsUpdate = share.url == nil
+            || share.publicPermission != .readWrite
             || (share[CKShare.SystemFieldKey.title] as? String) != title
             || share[CKShare.SystemFieldKey.thumbnailImageData] == nil
         if needsUpdate {
