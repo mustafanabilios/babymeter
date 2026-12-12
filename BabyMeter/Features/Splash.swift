@@ -77,31 +77,37 @@ struct SplashView: View {
     // MARK: The mark: ring, honey dot, sleeping baby
 
     private var mark: some View {
-        ZStack {
+        let k = markSize / 1024
+        return ZStack {
             MeterArc(progress: ring)
-                .stroke(Color(hex: 0xFFF7EE), style: StrokeStyle(lineWidth: markSize * 0.0625, lineCap: .round))
-            MeterDot(progress: ring)
-                .fill(Color(hex: 0xF5D88F))
+                .stroke(Self.cream, style: StrokeStyle(lineWidth: 60 * k, lineCap: .round))
+            MeterDot(progress: ring, radius: 50)
+                .fill(Color(hex: 0xF7D27F))
                 .opacity(ring > 0.02 ? 1 : 0)
+            MeterDot(progress: ring, radius: 13, nudge: -14)
+                .fill(Color(hex: 0xFFF3D1))
+                .opacity(ring > 0.6 ? 1 : 0)
 
             ZStack {
-                Circle().fill(Color(hex: 0xFFF7EE))
-                    .frame(width: markSize * 0.371, height: markSize * 0.371)
-                    .offset(y: markSize * 0.027)
+                FaceShape(shade: true).fill(Color(hex: 0xF6E4D8))
+                FaceShape(shade: false).fill(Self.cream)
                 BabyCurl().trim(from: 0, to: curl)
-                    .stroke(Color(hex: 0xFFF7EE), style: StrokeStyle(lineWidth: markSize * 0.033, lineCap: .round))
-                BabyFeature.eyes.shape.trim(from: 0, to: eyes)
-                    .stroke(Color(hex: 0x22304F), style: StrokeStyle(lineWidth: markSize * 0.0195, lineCap: .round))
-                BabyFeature.smile.shape.trim(from: 0, to: eyes)
-                    .stroke(Color(hex: 0x22304F), style: StrokeStyle(lineWidth: markSize * 0.0156, lineCap: .round))
-                BabyFeature.cheeks.shape
-                    .fill(Color(hex: 0xF6A98C))
+                    .stroke(Self.cream, style: StrokeStyle(lineWidth: 28 * k, lineCap: .round, lineJoin: .round))
+                FeatureShape(feature: .eyes).trim(from: 0, to: eyes)
+                    .stroke(Self.ink, style: StrokeStyle(lineWidth: 18 * k, lineCap: .round))
+                FeatureShape(feature: .smile).trim(from: 0, to: eyes)
+                    .stroke(Self.ink, style: StrokeStyle(lineWidth: 15 * k, lineCap: .round))
+                FeatureShape(feature: .cheeks)
+                    .fill(Color(hex: 0xF4A189))
                     .opacity(eyes)
             }
-            .scaleEffect(face ? (breathe ? 1.045 : 1) : 0.2)
+            .scaleEffect(face ? (breathe ? 1.045 : 1) : 0.2, anchor: UnitPoint(x: 0.5, y: 534.0 / 1024))
             .opacity(face ? 1 : 0)
         }
     }
+
+    private static let cream = Color(hex: 0xFFF8F0)
+    private static let ink = Color(hex: 0x2B3556)
 
     private var wordmark: some View {
         let letters = Array("BabyMeter")
@@ -162,74 +168,95 @@ private func unit(_ x: CGFloat, _ y: CGFloat, in rect: CGRect) -> CGPoint {
     CGPoint(x: rect.minX + x / 1024 * rect.width, y: rect.minY + y / 1024 * rect.height)
 }
 
-/// The meter ring: from the upper left, around the bottom, up to the upper right (290°).
+/// The meter ring: from the upper left, around the bottom, up to the upper right (290°),
+/// leaving an even gap at the top. Same geometry as the vector app icon.
 private struct MeterArc: Shape {
     var progress: CGFloat
     var animatableData: CGFloat { get { progress } set { progress = newValue } }
 
-    static let start: Double = 228   // degrees, upper left
+    static let start: Double = 235   // degrees, upper left
     static let sweep: Double = 290
 
     static func point(_ t: CGFloat, in rect: CGRect) -> CGPoint {
         let angle = (start - sweep * Double(t)) * .pi / 180
-        let r = 330.0
+        let r = 318.0
         return unit(512 + CGFloat(cos(angle) * r), 512 + CGFloat(sin(angle) * r), in: rect)
     }
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
         guard progress > 0 else { return path }
-        let steps = 90
+        let steps = 120
         path.move(to: Self.point(0, in: rect))
         for i in 1...steps { path.addLine(to: Self.point(progress * CGFloat(i) / CGFloat(steps), in: rect)) }
         return path
     }
 }
 
-/// The honey dot riding the tip of the ring, landing at the upper right.
+/// The honey dot riding the tip of the ring (and its little highlight), landing at the upper right.
 private struct MeterDot: Shape {
     var progress: CGFloat
+    var radius: CGFloat
+    var nudge: CGFloat = 0
     var animatableData: CGFloat { get { progress } set { progress = newValue } }
 
     func path(in rect: CGRect) -> Path {
-        let c = MeterArc.point(max(progress, 0.001), in: rect)
-        let r = 54 / 1024 * rect.width
+        let tip = MeterArc.point(max(progress, 0.001), in: rect)
+        let k = rect.width / 1024
+        let c = CGPoint(x: tip.x + nudge * k, y: tip.y + nudge * k)
+        let r = radius * k
         return Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
     }
 }
 
+/// The face: a disc, and (for `shade`) the whole disc under a lighter disc nudged up-left,
+/// which leaves a crisp crescent of shade on the lower right.
+private struct FaceShape: Shape {
+    let shade: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let k = rect.width / 1024
+        let r = 176 * k
+        let face = Path(ellipseIn: CGRect(x: unit(512, 534, in: rect).x - r, y: unit(512, 534, in: rect).y - r, width: r * 2, height: r * 2))
+        if shade { return face }
+        let lit = Path(ellipseIn: CGRect(x: unit(496, 514, in: rect).x - r, y: unit(496, 514, in: rect).y - r, width: r * 2, height: r * 2))
+        return face.intersection(lit)
+    }
+}
+
+/// One soft curl of hair rising from the crown and turning back on itself.
 private struct BabyCurl: Shape {
     func path(in rect: CGRect) -> Path {
+        let top: CGFloat = 534 - 176
         var p = Path()
-        p.move(to: unit(498, 366, in: rect))
-        p.addCurve(to: unit(560, 338, in: rect), control1: unit(486, 312, in: rect), control2: unit(552, 296, in: rect))
+        p.move(to: unit(512, top + 6, in: rect))
+        p.addCurve(to: unit(556, top - 64, in: rect), control1: unit(506, top - 40, in: rect), control2: unit(526, top - 70, in: rect))
+        p.addCurve(to: unit(562, top - 18, in: rect), control1: unit(584, top - 58, in: rect), control2: unit(586, top - 22, in: rect))
+        p.addCurve(to: unit(550, top - 40, in: rect), control1: unit(546, top - 15, in: rect), control2: unit(540, top - 32, in: rect))
         return p
     }
 }
 
-private enum BabyFeature {
-    case eyes, smile, cheeks
-
-    var shape: FeatureShape { FeatureShape(feature: self) }
-}
+private enum BabyFeature { case eyes, smile, cheeks }
 
 private struct FeatureShape: Shape {
     let feature: BabyFeature
 
     func path(in rect: CGRect) -> Path {
+        let fy: CGFloat = 534
         var p = Path()
         switch feature {
         case .eyes:
-            p.move(to: unit(430, 540, in: rect))
-            p.addQuadCurve(to: unit(490, 540, in: rect), control: unit(460, 566, in: rect))
-            p.move(to: unit(534, 540, in: rect))
-            p.addQuadCurve(to: unit(594, 540, in: rect), control: unit(564, 566, in: rect))
+            for ex: CGFloat in [450, 574] {
+                p.move(to: unit(ex - 31, fy + 4, in: rect))
+                p.addQuadCurve(to: unit(ex + 31, fy + 4, in: rect), control: unit(ex, fy + 32, in: rect))
+            }
         case .smile:
-            p.move(to: unit(488, 625, in: rect))
-            p.addQuadCurve(to: unit(536, 625, in: rect), control: unit(512, 645, in: rect))
+            p.move(to: unit(490, fy + 84, in: rect))
+            p.addQuadCurve(to: unit(534, fy + 84, in: rect), control: unit(512, fy + 102, in: rect))
         case .cheeks:
-            let r = 26 / 1024 * rect.width
-            for c in [unit(420, 605, in: rect), unit(604, 605, in: rect)] {
+            let r = 25 / 1024 * rect.width
+            for c in [unit(424, fy + 66, in: rect), unit(600, fy + 66, in: rect)] {
                 p.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
             }
         }
@@ -237,19 +264,20 @@ private struct FeatureShape: Shape {
     }
 }
 
-/// The watercolour dawn behind the mark: apricot through rose to lilac, with soft blooms.
+/// The dawn behind the mark: apricot through rose to lilac, with a soft morning glow in the upper left.
+/// Pure gradients, no blur, the same as the vector app icon and the launch screen.
 private struct DawnDisc: View {
     var body: some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [Color(hex: 0xF7B596), Color(hex: 0xE7A9B4), Color(hex: 0xA99BDE)],
+            Circle().fill(LinearGradient(stops: [.init(color: Color(hex: 0xF7B391), location: 0),
+                                                 .init(color: Color(hex: 0xEBA3B1), location: 0.52),
+                                                 .init(color: Color(hex: 0xA897DD), location: 1)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-            Circle().fill(Color(hex: 0xFFE2C8).opacity(0.55))
-                .frame(width: 70, height: 70).blur(radius: 18).offset(x: -42, y: -48)
-            Circle().fill(Color(hex: 0x8E86D6).opacity(0.35))
-                .frame(width: 80, height: 80).blur(radius: 20).offset(x: 46, y: 50)
+            Circle().fill(RadialGradient(stops: [.init(color: Color(hex: 0xFFE7D2).opacity(0.55), location: 0),
+                                                 .init(color: Color(hex: 0xFFE7D2).opacity(0), location: 0.6)],
+                                         center: UnitPoint(x: 0.3, y: 0.22), startRadius: 0, endRadius: 172 * 0.75))
         }
-        .clipShape(Circle())
-        .shadow(color: Color(hex: 0xA99BDE).opacity(0.35), radius: 22, y: 12)
+        .shadow(color: Color(hex: 0xA897DD).opacity(0.35), radius: 22, y: 12)
     }
 }
 
