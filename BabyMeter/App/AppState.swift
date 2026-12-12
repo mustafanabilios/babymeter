@@ -165,7 +165,7 @@ final class AppState {
     }
 }
 
-enum MainTab: Hashable {
+enum MainTab: String, Hashable {
     case today, grow, guide, memories
 }
 

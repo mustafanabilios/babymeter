@@ -70,11 +70,11 @@ struct DailyBasicsCard: View {
 
             if let toast {
                 HStack {
-                    Text(toast.text).font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                    Text(toast.text).font(.footnote.weight(.semibold)).foregroundStyle(Palette.onAccent)
                     Spacer()
                     Button(tr("Undo", "تراجع")) { undo(toast.log) }
                         .font(.footnote.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.onAccent)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)

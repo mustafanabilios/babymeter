@@ -318,7 +318,7 @@ struct ReelFinale: View {
             } label: {
                 Label(tr("Export as poster", "صدّرها كبوستر"), systemImage: "photo.artframe")
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Palette.onAccent)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 13)
                     .background(Palette.clay, in: Capsule())

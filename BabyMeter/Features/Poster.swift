@@ -501,7 +501,7 @@ struct PosterSheet: View {
             if locked {
                 Label("Plus", systemImage: "lock.fill")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Palette.onAccent)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(Palette.clay, in: Capsule())

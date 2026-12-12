@@ -30,37 +30,40 @@ struct SettingsView: View {
         @Bindable var state = state
         NavigationStack {
             Form {
-                accountSection
-                familySection
-                babiesSection
-                Section(tr("Preferences", "التفضيلات")) {
-                    Picker(tr("Language", "اللغة"), selection: $state.language) {
-                        ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
-                    }
-                    Picker(tr("Units", "الوحدات"), selection: $state.units) {
-                        ForEach(UnitSystem.allCases) { Text($0.title).tag($0) }
-                    }
-                    Toggle(tr("Weekly notes & month birthdays", "رسائل أسبوعية وتذكير بالأشهر"), isOn: $state.remindersOn)
-                        .onChange(of: state.remindersOn) { _, on in
-                            Task {
-                                if on { state.remindersOn = await Reminders.requestPermission() }
-                                await Reminders.reschedule(for: baby, enabled: state.remindersOn)
-                            }
+                Group {
+                    accountSection
+                    familySection
+                    babiesSection
+                    Section(tr("Preferences", "التفضيلات")) {
+                        Picker(tr("Language", "اللغة"), selection: $state.language) {
+                            ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
                         }
-                }
-                widgetSection
-                plusSection
-                aboutSection
-                if !persistence.isParticipant(baby) {
-                    Section {
-                        Button(tr("Delete \(baby.displayName)'s data", "حذف بيانات \(baby.displayName)"), role: .destructive) { confirmDelete = true }
-                    } footer: {
-                        Text(tr("Removes this baby and all their memories from every device and from anyone you share with.", "يحذف هذا الطفل وكل ذكرياته من كل الأجهزة ومن كل من تشاركه معهم."))
+                        Picker(tr("Units", "الوحدات"), selection: $state.units) {
+                            ForEach(UnitSystem.allCases) { Text($0.title).tag($0) }
+                        }
+                        Toggle(tr("Weekly notes & month birthdays", "رسائل أسبوعية وتذكير بالأشهر"), isOn: $state.remindersOn)
+                            .onChange(of: state.remindersOn) { _, on in
+                                Task {
+                                    if on { state.remindersOn = await Reminders.requestPermission() }
+                                    await Reminders.reschedule(for: baby, enabled: state.remindersOn)
+                                }
+                            }
+                    }
+                    widgetSection
+                    plusSection
+                    aboutSection
+                    if !persistence.isParticipant(baby) {
+                        Section {
+                            Button(tr("Delete \(baby.displayName)'s data", "حذف بيانات \(baby.displayName)"), role: .destructive) { confirmDelete = true }
+                        } footer: {
+                            Text(tr("Removes this baby and all their memories from every device and from anyone you share with.", "يحذف هذا الطفل وكل ذكرياته من كل الأجهزة ومن كل من تشاركه معهم."))
+                        }
                     }
                 }
+                .listRowBackground(Palette.surface)
             }
             .scrollContentBackground(.hidden)
-            .background(Palette.linen)
+            .background(PaperBackground())
             .navigationTitle(tr("Family & settings", "العائلة والإعدادات"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -500,7 +503,7 @@ struct BabyProfileEditor: View {
                                 .overlay(alignment: .bottomTrailing) {
                                     Image(systemName: "camera.fill")
                                         .font(.footnote)
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Palette.onAccent)
                                         .frame(width: 32, height: 32)
                                         .background(Palette.clay, in: Circle())
                                 }

@@ -319,7 +319,7 @@ struct GrowView: View {
                     Button { state.paywallReason = .growth } label: {
                         Label(tr("Unlock growth curves", "افتح منحنيات النمو"), systemImage: "lock.fill")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Palette.onAccent)
                             .padding(.horizontal, 18).padding(.vertical, 12)
                             .background(Palette.clay, in: Capsule())
                     }
@@ -414,7 +414,7 @@ struct MilestoneRow: View {
         } label: {
             Label(title, systemImage: symbol)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(selected ? .white : tint)
+                .foregroundStyle(selected ? Palette.onAccent : tint)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(selected ? tint : tint.opacity(0.12), in: Capsule())
         }
@@ -480,15 +480,20 @@ struct GrowthEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                DatePicker(tr("Date", "التاريخ"), selection: $date, in: min(baby.birth, .now)...Date.now, displayedComponents: .date)
-                Section {
-                    field(tr("Weight", "الوزن"), state.units.weightUnit, $weight)
-                    field(tr("Length / height", "الطول"), state.units.lengthUnit, $length)
-                    field(tr("Head circumference", "محيط الرأس"), state.units.lengthUnit, $head)
-                } footer: {
-                    Text(tr("Fill in whatever you have — one number is enough.", "أدخل ما لديك — رقم واحد يكفي."))
+                Group {
+                    DatePicker(tr("Date", "التاريخ"), selection: $date, in: min(baby.birth, .now)...Date.now, displayedComponents: .date)
+                    Section {
+                        field(tr("Weight", "الوزن"), state.units.weightUnit, $weight)
+                        field(tr("Length / height", "الطول"), state.units.lengthUnit, $length)
+                        field(tr("Head circumference", "محيط الرأس"), state.units.lengthUnit, $head)
+                    } footer: {
+                        Text(tr("Fill in whatever you have — one number is enough.", "أدخل ما لديك — رقم واحد يكفي."))
+                    }
                 }
+                .listRowBackground(Palette.surface)
             }
+            .scrollContentBackground(.hidden)
+            .background(PaperBackground())
             .navigationTitle(tr("New measurement", "قياس جديد"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

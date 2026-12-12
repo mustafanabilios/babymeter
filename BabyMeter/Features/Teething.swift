@@ -6,10 +6,10 @@ import SwiftUI
 
 /// Ink and paper for the sketch, light and dark.
 enum TeethInk {
-    static let graphite = Color(light: 0x3A3330, dark: 0xE9DFD4)
-    static let paper = Color(light: 0xFBF7F1, dark: 0x1D1A17)
-    static let gum = Color(light: 0xF4D8D0, dark: 0x4A3431)
-    static let bud = Color(light: 0xECC3BB, dark: 0x5E403B)
+    static let graphite = Color(light: 0x2E3A58, dark: 0xF0EAF2)
+    static let paper = Color(light: 0xFCF8F1, dark: 0x1B2242)
+    static let gum = Color(light: 0xF8D9CE, dark: 0x4B3858)
+    static let bud = Color(light: 0xF0C2B4, dark: 0x60476A)
     static let enamel = Color(light: 0xFFFDF8, dark: 0xF7F0E7)
     static let enamelShade = Color(light: 0xF0E5D7, dark: 0xD8CCBE)
     static let glow = Color(light: 0xF2D691, dark: 0xC9A458)

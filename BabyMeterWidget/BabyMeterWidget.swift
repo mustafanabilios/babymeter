@@ -192,7 +192,7 @@ private struct MediumView: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .containerBackground(for: .widget) { Palette.linen }
+        .containerBackground(for: .widget) { WidgetPaper() }
     }
 }
 
@@ -237,7 +237,7 @@ private struct LargeView: View {
             .foregroundStyle(Palette.inkSoft)
         }
         .padding(14)
-        .containerBackground(for: .widget) { Palette.linen }
+        .containerBackground(for: .widget) { WidgetPaper() }
     }
 }
 
@@ -290,6 +290,6 @@ private struct EmptyStateView: View {
                 .foregroundStyle(Palette.ink)
         }
         .padding()
-        .containerBackground(for: .widget) { Palette.linen }
+        .containerBackground(for: .widget) { WidgetPaper() }
     }
 }

@@ -30,7 +30,7 @@ enum MilestoneArea: String, CaseIterable, Identifiable {
         switch self {
         case .social: Palette.clay
         case .language: Palette.sky
-        case .thinking: Palette.butter
+        case .thinking: Palette.lilac
         case .movement: Palette.sage
         }
     }

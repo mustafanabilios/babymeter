@@ -94,7 +94,7 @@ struct FluidTabBar: View {
         } label: {
             VStack(spacing: 3) {
                 BMIconView(icon: tab.icon, size: 25,
-                           color: selected ? .white : Palette.inkSoft,
+                           color: selected ? Palette.onAccent : Palette.inkSoft,
                            weight: selected ? 1.9 : 1.6,
                            drawTrigger: draws[tab, default: 0])
                     .keyframeAnimator(initialValue: 1.0, trigger: pops[tab, default: 0]) { content, scale in
@@ -167,7 +167,7 @@ private struct GooeyTailLayer: View, Animatable {
     }
 
     var body: some View {
-        LinearGradient(colors: [Color(light: 0xD4825F, dark: 0xE89A7A), Palette.clay, Color(light: 0xB15E44, dark: 0xD47B5E)],
+        LinearGradient(colors: [Color(light: 0xD8774F, dark: 0xFFD9AA), Palette.clay, Color(light: 0xA2462B, dark: 0xF2AE6C)],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
             .mask {
                 Canvas { context, size in

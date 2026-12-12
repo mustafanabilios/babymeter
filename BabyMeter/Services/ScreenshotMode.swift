@@ -1,4 +1,5 @@
 import Foundation
+import CoreData
 
 /// Launch arguments used only by the screenshot workflow (Simulator), never by people:
 ///   -BMOnboardingStep 3   opens onboarding at that step with sample answers
@@ -15,7 +16,9 @@ enum ScreenshotMode {
     static let onboardingStep: Int? = value("BMOnboardingStep").flatMap(Int.init)
     static let paywall: PaywallVariant? = value("BMPaywall").flatMap(PaywallVariant.init(rawValue:))
     static let scrollToEnd = args.contains("-BMScrollEnd")
-    static var isActive: Bool { onboardingStep != nil || paywall != nil }
+    /// -BMDemo today|grow|guide|memories opens that tab with a sample baby (Simulator only).
+    static let demoTab: MainTab? = value("BMDemo").flatMap(MainTab.init(rawValue:))
+    static var isActive: Bool { onboardingStep != nil || paywall != nil || demoTab != nil }
 
     static let photos: [Data] = (ProcessInfo.processInfo.environment["BM_PHOTOS"] ?? "")
         .split(separator: ",")
@@ -31,5 +34,46 @@ enum ScreenshotMode {
         case .monthly: return "$2.99"
         case .lifetime: return "$49.99"
         }
+    }
+
+    /// Fills the local Simulator store with a sample baby: Osama, 11 months, a few firsts,
+    /// moments, teeth, milestones and growth entries. Runs once per install.
+    @MainActor
+    static func seedDemo(into persistence: Persistence) {
+        guard demoTab != nil else { return }
+        let context = persistence.viewContext
+        let request = NSFetchRequest<Baby>(entityName: "Baby")
+        if let count = try? context.count(for: request), count > 0 { return }
+        let cal = Calendar.current
+        let birth = cal.date(byAdding: .day, value: -350, to: .now) ?? .now
+        func day(_ d: Int) -> Date { cal.date(byAdding: .day, value: d, to: birth) ?? birth }
+        let baby = persistence.newBaby()
+        baby.name = sampleName
+        baby.sex = "boy"
+        baby.birthDate = birth
+        baby.photo = photos.last
+        let firsts: [(String, Int, Data?)] = [("bath", 12, photos.count > 1 ? photos[1] : nil), ("smile", 45, photos.last),
+                                             ("laugh", 110, nil), ("steps", 340, photos.first)]
+        for (kind, d, photo) in firsts {
+            let f = persistence.make(FirstMoment.self, for: baby)
+            f.uuid = UUID(); f.kind = kind; f.date = day(d); f.photo = photo; f.createdAt = day(d); f.createdBy = "Mom"
+        }
+        for (i, photo) in photos.enumerated() {
+            let m = persistence.make(Moment.self, for: baby)
+            m.uuid = UUID(); m.date = day(300 + i * 15); m.photo = photo; m.createdAt = m.date; m.createdBy = "Dad"
+        }
+        for (i, id) in ["O", "P", "E", "F", "D"].enumerated() {
+            let t = persistence.make(ToothRecord.self, for: baby)
+            t.uuid = UUID(); t.toothID = id; t.date = day(200 + i * 30); t.createdAt = t.date
+        }
+        for milestone in Milestone.all where milestone.months <= 9 {
+            let c = persistence.make(MilestoneCheck.self, for: baby)
+            c.uuid = UUID(); c.milestoneID = milestone.id; c.status = MilestoneAnswer.yes.rawValue; c.date = day(milestone.months * 30)
+        }
+        for (i, (w, l)) in [(3.4, 50.0), (5.6, 58.0), (7.4, 65.0), (8.6, 70.5), (9.4, 74.0)].enumerated() {
+            let g = persistence.make(GrowthEntry.self, for: baby)
+            g.uuid = UUID(); g.date = day(i * 80); g.weightKg = w; g.lengthCm = l
+        }
+        persistence.save()
     }
 }

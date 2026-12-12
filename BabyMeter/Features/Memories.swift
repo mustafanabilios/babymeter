@@ -392,44 +392,49 @@ struct MomentEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    mediaStrip
-                    if allowed && room > 0 {
-                        PhotosPicker(selection: $picks, maxSelectionCount: room, selectionBehavior: .ordered,
-                                     matching: store.isPremium ? .any(of: [.images, .videos]) : .images,
-                                     photoLibrary: .shared()) {
-                            Label(addTitle, systemImage: store.isPremium ? "photo.badge.plus" : "camera")
-                        }
-                    }
-                    if !store.isPremium && (!drafts.isEmpty || !allowed) {
-                        Button { state.paywallReason = .memories } label: {
-                            Label(tr("More photos and videos with Plus", "صور وفيديوهات أكثر مع بلس"), systemImage: "lock.fill")
-                        }
-                    }
-                } footer: {
-                    if store.isPremium {
-                        Text(tr("Up to 10 photos or videos. The first one is the cover; a video keeps its first minute.",
-                                "حتى 10 صور أو فيديوهات. الأولى هي الغلاف، ويُحفظ أول دقيقة من الفيديو."))
-                    }
-                }
-                Section {
-                    DatePicker(tr("Date", "التاريخ"), selection: $date, in: min(baby.birth, .now)...Date.now, displayedComponents: .date)
-                    TextField(tr("What happened?", "ماذا حدث؟"), text: $note, axis: .vertical)
-                        .lineLimit(3...10)
-                    Toggle(tr("Favourite", "مفضّلة"), isOn: $favorite)
-                } footer: {
-                    Text(tr("\(baby.displayName) was \(BabyAge.text(birthDate: baby.birth, at: date))", "كان عمر \(baby.displayName) \(BabyAge.text(birthDate: baby.birth, at: date))"))
-                }
-                if let existing {
+                Group {
                     Section {
-                        Button(tr("Delete moment", "حذف اللحظة"), role: .destructive) {
-                            Persistence.shared.delete(existing)
-                            baby.objectWillChange.send()
-                            dismiss()
+                        mediaStrip
+                        if allowed && room > 0 {
+                            PhotosPicker(selection: $picks, maxSelectionCount: room, selectionBehavior: .ordered,
+                                         matching: store.isPremium ? .any(of: [.images, .videos]) : .images,
+                                         photoLibrary: .shared()) {
+                                Label(addTitle, systemImage: store.isPremium ? "photo.badge.plus" : "camera")
+                            }
+                        }
+                        if !store.isPremium && (!drafts.isEmpty || !allowed) {
+                            Button { state.paywallReason = .memories } label: {
+                                Label(tr("More photos and videos with Plus", "صور وفيديوهات أكثر مع بلس"), systemImage: "lock.fill")
+                            }
+                        }
+                    } footer: {
+                        if store.isPremium {
+                            Text(tr("Up to 10 photos or videos. The first one is the cover; a video keeps its first minute.",
+                                    "حتى 10 صور أو فيديوهات. الأولى هي الغلاف، ويُحفظ أول دقيقة من الفيديو."))
+                        }
+                    }
+                    Section {
+                        DatePicker(tr("Date", "التاريخ"), selection: $date, in: min(baby.birth, .now)...Date.now, displayedComponents: .date)
+                        TextField(tr("What happened?", "ماذا حدث؟"), text: $note, axis: .vertical)
+                            .lineLimit(3...10)
+                        Toggle(tr("Favourite", "مفضّلة"), isOn: $favorite)
+                    } footer: {
+                        Text(tr("\(baby.displayName) was \(BabyAge.text(birthDate: baby.birth, at: date))", "كان عمر \(baby.displayName) \(BabyAge.text(birthDate: baby.birth, at: date))"))
+                    }
+                    if let existing {
+                        Section {
+                            Button(tr("Delete moment", "حذف اللحظة"), role: .destructive) {
+                                Persistence.shared.delete(existing)
+                                baby.objectWillChange.send()
+                                dismiss()
+                            }
                         }
                     }
                 }
+                .listRowBackground(Palette.surface)
             }
+            .scrollContentBackground(.hidden)
+            .background(PaperBackground())
             .navigationTitle(existing == nil ? tr("New moment", "لحظة جديدة") : tr("Moment", "لحظة"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -642,18 +647,18 @@ enum CardStyle: String, CaseIterable, Identifiable {
 
     var background: Color {
         switch self {
-        case .linen: Color(light: 0xF7F3EE, dark: 0xF7F3EE)
-        case .blush: Color(light: 0xF3DDD3, dark: 0xF3DDD3)
-        case .night: Color(light: 0x24201D, dark: 0x24201D)
+        case .linen: Color(light: 0xFBF6EE, dark: 0xFBF6EE)
+        case .blush: Color(light: 0xF9DCCB, dark: 0xF9DCCB)
+        case .night: Color(light: 0x151C36, dark: 0x151C36)
         }
     }
 
     var ink: Color {
-        self == .night ? Color(light: 0xF3EEE7, dark: 0xF3EEE7) : Color(light: 0x2A2420, dark: 0x2A2420)
+        self == .night ? Color(light: 0xF4EEE6, dark: 0xF4EEE6) : Color(light: 0x22304F, dark: 0x22304F)
     }
 
     var accent: Color {
-        self == .night ? Color(light: 0xE8A487, dark: 0xE8A487) : Color(light: 0xC06B4E, dark: 0xC06B4E)
+        self == .night ? Color(light: 0xFFC98A, dark: 0xFFC98A) : Color(light: 0xB95536, dark: 0xB95536)
     }
 
     var title: String {
@@ -690,13 +695,13 @@ struct MonthCardView: View {
 
             HStack(alignment: .lastTextBaseline, spacing: 10) {
                 Text(month % 12 == 0 ? "\(month / 12)" : "\(month)")
-                    .font(.system(size: 64, weight: .semibold, design: .serif))
+                    .font(.serifSize(64, weight: .bold))
                     .foregroundStyle(style.accent)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(month % 12 == 0 ? (month == 12 ? tr("year", "سنة") : tr("years", "سنوات")) : (month == 1 ? tr("month", "شهر") : tr("months", "أشهر")))
-                        .font(.system(size: 20, weight: .medium, design: .serif))
+                        .font(.serifSize(20, weight: .medium))
                     Text(name)
-                        .font(.system(size: 26, weight: .semibold, design: .serif))
+                        .font(.serifSize(26, weight: .semibold))
                 }
                 .foregroundStyle(style.ink)
                 Spacer(minLength: 0)
@@ -716,7 +721,7 @@ struct MonthCardView: View {
             Spacer(minLength: 0)
             if watermark {
                 Text("BabyMeter")
-                    .font(.system(size: 11, weight: .semibold, design: .serif))
+                    .font(.serifSize(11, weight: .semibold))
                     .foregroundStyle(style.ink.opacity(0.45))
                     .frame(maxWidth: .infinity, alignment: .center)
             }

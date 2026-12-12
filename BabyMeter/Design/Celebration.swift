@@ -28,9 +28,9 @@ enum ConfettiPhysics {
     static let drag = 2.1
     static let life = 2.9
     static let colors: [Color] = [
-        Color(light: 0xC06B4E, dark: 0xE08A6C), Color(light: 0xE2BD6B, dark: 0xE2BD6B),
-        Color(light: 0x9DBA9F, dark: 0x9DBA9F), Color(light: 0x9FB7D0, dark: 0x9FB7D0),
-        Color(light: 0xEBA9A2, dark: 0xEBA9A2), Color(light: 0xF6ECD6, dark: 0xF6ECD6),
+        Color(light: 0xD96F4E, dark: 0xFFC98A), Color(light: 0xF5D88F, dark: 0xF5D88F),
+        Color(light: 0x9CCB9F, dark: 0x9CCB9F), Color(light: 0x9DBFE8, dark: 0x9DBFE8),
+        Color(light: 0xD6CAEF, dark: 0xD6CAEF), Color(light: 0xF6BFA3, dark: 0xF6BFA3),
     ]
 
     static func burst(count: Int, origin: UnitPoint, direction: Double = -90, spread: Double = 60, speed: ClosedRange<Double> = 320...720) -> ConfettiBurst {

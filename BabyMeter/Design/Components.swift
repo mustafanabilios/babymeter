@@ -15,10 +15,12 @@ struct CardModifier: ViewModifier {
     var fill: Color = Palette.surface
 
     func body(content: Content) -> some View {
-        content
+        // Plain cards are slightly translucent so the paper's watercolour washes glow through.
+        let paint = fill == Palette.surface ? Palette.surface.opacity(0.86) : fill
+        return content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(fill, in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
+            .background(paint, in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 0.5))
     }
 }
@@ -34,7 +36,7 @@ extension View {
     }
 
     func screenBackground() -> some View {
-        background(Palette.linen.ignoresSafeArea())
+        background(PaperBackground())
     }
 }
 
@@ -89,7 +91,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .foregroundStyle(.white)
+            .foregroundStyle(Palette.onAccent)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(tint, in: Capsule())
             .opacity(configuration.isPressed ? 0.85 : 1)
@@ -119,7 +121,7 @@ struct ChipStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(selected ? Color.white : Palette.ink)
+            .foregroundStyle(selected ? Palette.onAccent : Palette.ink)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(selected ? tint : Palette.surface, in: Capsule())
@@ -248,23 +250,21 @@ struct BreathingBackground: View {
     @State private var phase = false
 
     var body: some View {
-        ZStack {
-            Palette.linen
-            Circle()
-                .fill(Palette.claySoft)
-                .frame(width: 420, height: 420)
-                .blur(radius: 80)
-                .offset(x: phase ? -90 : -40, y: phase ? -260 : -220)
-            Circle()
-                .fill(Palette.butterSoft)
-                .frame(width: 360, height: 360)
-                .blur(radius: 80)
-                .offset(x: phase ? 120 : 80, y: phase ? 60 : 120)
-            Circle()
-                .fill(Palette.sageSoft)
-                .frame(width: 300, height: 300)
-                .blur(radius: 90)
-                .offset(x: phase ? -60 : -110, y: phase ? 340 : 300)
+        GeometryReader { geo in
+            let w = geo.size.width
+            ZStack {
+                Palette.linen
+                WatercolorWash(blobs: [
+                    .init(color: Palette.washPeach, x: 0.85, y: 0.06, width: w * 1.0, height: w * 0.8, seed: 5, opacity: 0.6),
+                    .init(color: Palette.washHoney, x: 0.95, y: 0.55, width: w * 0.7, height: w * 0.55, seed: 17, opacity: 0.38),
+                ])
+                .offset(x: phase ? -18 : 14, y: phase ? -12 : 10)
+                WatercolorWash(blobs: [
+                    .init(color: Palette.washLilac, x: 0.05, y: 0.3, width: w * 0.8, height: w * 0.65, seed: 29, opacity: 0.42),
+                    .init(color: Palette.washSky, x: 0.15, y: 0.92, width: w * 0.95, height: w * 0.7, seed: 31, opacity: 0.4),
+                ])
+                .offset(x: phase ? 16 : -12, y: phase ? 14 : -10)
+            }
         }
         .ignoresSafeArea()
         .onAppear {

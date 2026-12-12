@@ -279,14 +279,14 @@ struct MomentBubble: View {
         if moment.hasVideo {
             Image(systemName: "play.fill")
                 .font(.system(size: 7, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.onAccent)
                 .frame(width: 17, height: 17)
                 .background(Palette.clay, in: Circle())
                 .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
         } else if moment.mediaCount > 1 {
             Text("\(moment.mediaCount)")
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.onAccent)
                 .frame(minWidth: 17, minHeight: 17)
                 .background(Palette.clay, in: Circle())
                 .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
@@ -556,7 +556,7 @@ struct TextMomentPage: View {
             VStack(spacing: 22) {
                 BMIconView(icon: .sparkle, size: 46, color: ReelTint.strong(index), weight: 1.3, drawTrigger: draw)
                 Text(moment.note ?? "")
-                    .font(.system(size: 30, weight: .semibold, design: .serif))
+                    .font(.serifSize(30, weight: .bold))
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                     .lineLimit(7)

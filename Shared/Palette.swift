@@ -1,28 +1,43 @@
 import SwiftUI
 import UIKit
 
-/// BabyMeter's palette: warm linen paper, soft ink, one confident clay accent and three
-/// quiet supporting tones. Muted on purpose — tired eyes at 3 a.m. should feel rested here.
+/// BabyMeter's "Hikaya" palette: an illustrated picture book. Warm paper, story-ink navy, soft
+/// watercolour washes, one coral accent by day. At night the book turns into a bedtime story:
+/// deep night-blue paper and warm lamplight accents with very little blue light.
 enum Palette {
-    static let linen = Color(light: 0xF7F3EE, dark: 0x161412)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x211E1B)
-    static let sunken = Color(light: 0xEFE8DF, dark: 0x2B2723)
-    static let hairline = Color(light: 0xE7DFD5, dark: 0x37322D)
+    static let linen = Color(light: 0xFBF6EE, dark: 0x151C36)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x222A4A)
+    static let sunken = Color(light: 0xF4ECE1, dark: 0x2A3256)
+    static let hairline = Color(light: 0xEDE3D6, dark: 0x343D64)
 
-    static let ink = Color(light: 0x2A2420, dark: 0xF3EEE7)
-    static let inkSoft = Color(light: 0x6E645C, dark: 0xB5AA9F)
-    static let inkFaint = Color(light: 0xA2988E, dark: 0x7F756C)
+    static let ink = Color(light: 0x22304F, dark: 0xF4EEE6)
+    static let inkSoft = Color(light: 0x5B6584, dark: 0xAEB4CF)
+    static let inkFaint = Color(light: 0x8E95AD, dark: 0x7D84A6)
 
-    static let clay = Color(light: 0xC06B4E, dark: 0xE08A6C)
-    static let claySoft = Color(light: 0xF5E3DA, dark: 0x3B2A23)
-    static let sage = Color(light: 0x5F8063, dark: 0x9DBA9F)
-    static let sageSoft = Color(light: 0xE4ECE1, dark: 0x24302A)
-    static let sky = Color(light: 0x5F7FA0, dark: 0x9FB7D0)
-    static let skySoft = Color(light: 0xE2E9F0, dark: 0x222B34)
-    static let butter = Color(light: 0xB98A2C, dark: 0xE2BD6B)
-    static let butterSoft = Color(light: 0xF6ECD6, dark: 0x332B1D)
-    static let alert = Color(light: 0xB0473A, dark: 0xE8806F)
-    static let alertSoft = Color(light: 0xF7E1DC, dark: 0x3D2421)
+    /// Coral by day, lamplight amber at night.
+    static let clay = Color(light: 0xB95536, dark: 0xFFC98A)
+    static let claySoft = Color(light: 0xFCE6DB, dark: 0x3A3455)
+    static let sage = Color(light: 0x447C59, dark: 0x8FCBA6)
+    static let sageSoft = Color(light: 0xE2F0DF, dark: 0x233B42)
+    static let sky = Color(light: 0x4A73A3, dark: 0x9DBCEB)
+    static let skySoft = Color(light: 0xE1ECF8, dark: 0x263260)
+    static let butter = Color(light: 0x93680E, dark: 0xF2CF7A)
+    static let butterSoft = Color(light: 0xFCF0CF, dark: 0x3B3650)
+    static let lilac = Color(light: 0x7560B5, dark: 0xC4B4F0)
+    static let lilacSoft = Color(light: 0xEEE8FA, dark: 0x302B5A)
+    static let alert = Color(light: 0xB8432F, dark: 0xFF8F7A)
+    static let alertSoft = Color(light: 0xF9E1DB, dark: 0x45284A)
+
+    /// Text and icons placed on an accent fill (clay, sage, ink…): light by day, night-blue at night,
+    /// because every accent turns pale and luminous in the dark.
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x151C36)
+
+    // Watercolour washes painted behind screens and cards.
+    static let washPeach = Color(light: 0xF6BFA3, dark: 0x3E3F7C)
+    static let washSky = Color(light: 0xBBD5EE, dark: 0x2B3A72)
+    static let washHoney = Color(light: 0xF5D88F, dark: 0x4B3E66)
+    static let washLilac = Color(light: 0xD6CAEF, dark: 0x463A78)
+    static let washMeadow = Color(light: 0xC3DFC0, dark: 0x24464A)
 }
 
 extension Color {
@@ -45,12 +60,40 @@ extension UIColor {
 }
 
 extension Font {
-    /// Editorial serif for names, ages and headlines. Arabic falls back to SF Arabic.
+    /// Storybook display face for names, ages and headlines: Baloo Bhaijaan 2, rounded and warm,
+    /// with full Arabic and Latin. Scales with Dynamic Type through `relativeTo`.
     static func serif(_ style: Font.TextStyle, weight: Font.Weight = .semibold) -> Font {
-        .system(style, design: .serif, weight: weight)
+        .custom(StoryFont.name(for: weight), size: StoryFont.size(for: style), relativeTo: style)
     }
 
     static func serifSize(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .serif)
+        .custom(StoryFont.name(for: weight), fixedSize: size)
+    }
+}
+
+enum StoryFont {
+    static func name(for weight: Font.Weight) -> String {
+        switch weight {
+        case .ultraLight, .thin, .light, .regular, .medium: return "BalooBhaijaan2-Medium"
+        case .semibold: return "BalooBhaijaan2-SemiBold"
+        case .bold: return "BalooBhaijaan2-Bold"
+        default: return "BalooBhaijaan2-ExtraBold"
+        }
+    }
+
+    static func size(for style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: return 34
+        case .title: return 28
+        case .title2: return 22
+        case .title3: return 20
+        case .headline, .body: return 17
+        case .callout: return 16
+        case .subheadline: return 15
+        case .footnote: return 13
+        case .caption: return 12
+        case .caption2: return 11
+        default: return 17
+        }
     }
 }

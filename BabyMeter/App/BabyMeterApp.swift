@@ -13,6 +13,7 @@ struct BabyMeterApp: App {
     private let persistence = Persistence.shared
 
     init() {
+        StoryAppearance.apply()
         Purchases.logLevel = .warn
         Purchases.configure(withAPIKey: AppConfig.revenueCatKey)
         // Parents coming from version 1 keep their baby and skip onboarding.
@@ -105,6 +106,8 @@ struct RootView: View {
                             photo: ScreenshotMode.photos.last) { _ = variant }
             } else if ScreenshotMode.onboardingStep != nil {
                 OnboardingFlow()
+            } else if ScreenshotMode.demoTab != nil {
+                if let baby = babies.first { MainTabs(baby: baby, babies: Array(babies)) } else { Palette.linen.ignoresSafeArea() }
             } else if !state.hasOnboarded {
                 if let baby = babies.first {
                     JoinFamilyView(baby: baby)
@@ -116,6 +119,11 @@ struct RootView: View {
             } else {
                 OnboardingFlow()
             }
+        }
+        .task {
+            guard let tab = ScreenshotMode.demoTab else { return }
+            ScreenshotMode.seedDemo(into: .shared)
+            state.selectedTab = tab
         }
         .overlay(alignment: .top) { CelebrationOverlay() }
         .tint(Palette.clay)

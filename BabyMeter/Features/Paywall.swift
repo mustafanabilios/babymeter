@@ -237,7 +237,7 @@ struct KeepsakePaywall: View {
                         if kind == .annual {
                             Text(tr("Most popular", "الأكثر اختيارًا"))
                                 .font(.caption2.weight(.bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Palette.onAccent)
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(Palette.clay, in: Capsule())
                         }
@@ -273,7 +273,7 @@ struct KeepsakePaywall: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.top, 18).padding(.bottom, 14)
-            .background(selected ? Color(red: 1, green: 0.98, blue: 0.97) : Palette.surface,
+            .background(selected ? Palette.claySoft.opacity(0.55) : Palette.surface,
                         in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(selected ? Palette.clay : Palette.hairline, lineWidth: selected ? 2 : 0.5))
@@ -282,7 +282,7 @@ struct KeepsakePaywall: View {
                     Text(store.trialDays(.annual).map { tr("\($0) days free", "\($0) أيام مجانًا") }
                          ?? store.annualSavings.map { tr("Save \($0)%", "وفّر \($0)%") } ?? tr("Best value", "الأوفر"))
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.onAccent)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(Palette.clay, in: Capsule())
                         .offset(x: 12, y: -10)
@@ -323,7 +323,7 @@ struct KeepsakePaywall: View {
             VStack(spacing: 0) {
                 Image(systemName: symbol)
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Palette.onAccent)
                     .frame(width: 30, height: 30)
                     .background(Palette.clay, in: Circle())
                 if !last {
@@ -350,7 +350,7 @@ struct KeepsakePaywall: View {
                 }
             } label: {
                 if store.isPurchasing {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(Palette.onAccent)
                 } else {
                     Text(ctaTitle)
                 }
@@ -452,7 +452,7 @@ struct SimplePaywall: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Palette.linen.ignoresSafeArea()
+            PaperBackground()
             ScrollView {
                 VStack(spacing: 22) {
                     header.reveal(0)
@@ -480,7 +480,7 @@ struct SimplePaywall: View {
             Text("PLUS")
                 .font(.caption.weight(.heavy))
                 .tracking(3)
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.onAccent)
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Palette.ink, in: Capsule())
             Text(tr("Everything for \(name).\nOne small price.", "كل شيء لـ\(name).\nبسعر بسيط."))
@@ -578,7 +578,7 @@ struct SimplePaywall: View {
                 }
             } label: {
                 if store.isPurchasing {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(Palette.onAccent)
                 } else {
                     Text(tr("Get Plus · \(store.litePrice ?? "") a year", "احصل على بلس · \(store.litePrice ?? "") سنويًا"))
                 }

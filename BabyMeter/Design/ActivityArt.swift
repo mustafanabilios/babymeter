@@ -318,10 +318,10 @@ extension PlayActivity.Area {
     var colors: (tint: Color, soft: Color) {
         switch self {
         case .talk: (Palette.sky, Palette.skySoft)
-        case .move: (Palette.clay, Palette.claySoft)
+        case .move: (Palette.sage, Palette.sageSoft)
         case .senses: (Palette.butter, Palette.butterSoft)
         case .social: (Palette.clay, Palette.claySoft)
-        case .think: (Palette.sage, Palette.sageSoft)
+        case .think: (Palette.lilac, Palette.lilacSoft)
         }
     }
 }

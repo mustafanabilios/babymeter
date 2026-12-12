@@ -169,7 +169,7 @@ struct PlayIdeasView: View {
         } label: {
             Text(label)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(on ? .white : Palette.inkSoft)
+                .foregroundStyle(on ? Palette.onAccent : Palette.inkSoft)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(on ? Palette.sage : Palette.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: on ? 0 : 0.5))
