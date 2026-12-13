@@ -2,9 +2,9 @@
 from asc_common import *
 import json
 
-SUPPORT = "https://babymeter.superapp.now/support"
-MARKETING = "https://babymeter.superapp.now/"
-PRIVACY = "https://babymeter.superapp.now/privacy"
+SUPPORT = "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#support"
+MARKETING = "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL"
+PRIVACY = "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#privacy"
 
 NOTES = """Thank you for reviewing BabyMeter 2.0.
 
@@ -74,7 +74,7 @@ if decl and decl.get("data"):
     after = get(f"/v1/appInfos/{info['id']}")
     print("rating now", (after or {}).get("data", {}).get("attributes", {}).get("appStoreAgeRating"), flush=True)
 
-rd = None and get(f"/v1/appStoreVersions/{VID}/appStoreReviewDetail")
+rd = get(f"/v1/appStoreVersions/{VID}/appStoreReviewDetail")
 if rd and rd.get("data"):
     rid = rd["data"]["id"]
     r = patch(f"/v1/appStoreReviewDetails/{rid}", {"data": {"type": "appStoreReviewDetails", "id": rid,
