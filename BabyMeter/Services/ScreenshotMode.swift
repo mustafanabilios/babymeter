@@ -28,7 +28,7 @@ enum ScreenshotMode {
         .split(separator: ",")
         .compactMap { try? Data(contentsOf: URL(fileURLWithPath: String($0))) }
 
-    static let sampleName = "Osama"
+    static var sampleName: String { tr("Osama", "أسامة") }
 
     /// Sample prices so the paywalls render in the Simulator, where no store products load.
     static func price(_ plan: PlanKind) -> String? {
