@@ -63,15 +63,17 @@ jobs:
             xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
             xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 --dataNetwork wifi
             xcrun simctl ui "$UDID" appearance light
-            xcrun simctl install "$UDID" "$APP"
-            shoot $dev warmup 15 -BMDemo today
             for lang in en ar; do
               L="-AppleLanguages ($lang) -AppleLocale ${lang}_US"
+              # fresh install per language, so the sample baby is seeded in that language
+              xcrun simctl uninstall "$UDID" "$BID" || true
+              xcrun simctl install "$UDID" "$APP"
+              shoot $dev "warmup-$lang" 15 -BMDemo today $L
+              sleep 6
               for tab in today memories grow guide; do shoot $dev "$lang-$tab" 8 -BMDemo $tab $L; done
               shoot $dev "$lang-story" 8 -BMDemo memories -BMDemoScreen story $L
               shoot $dev "$lang-poster" 9 -BMDemo memories -BMDemoScreen poster $L
               shoot $dev "$lang-play" 8 -BMDemo today -BMDemoScreen play $L
-              shoot $dev "$lang-family" 8 -BMDemo today -BMDemoScreen family $L
               shoot $dev "$lang-teething" 8 -BMDemo grow -BMDemoScreen teething $L
               shoot $dev "$lang-paywall" 8 -BMPaywall A $L
             done
