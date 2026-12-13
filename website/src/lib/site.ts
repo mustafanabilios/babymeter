@@ -8,37 +8,37 @@ export const SUPPORT_EMAIL = 'support@babymeter-app.com' // TODO: confirm the re
 // The app has not shipped to the App Store yet (still in review prep), so the
 // primary CTA is a "coming soon" state rather than a live link. Swap this once
 // the listing is approved and public.
-export const APP_STORE_URL: string | null = null
+export const APP_STORE_URL: string | null = 'https://apps.apple.com/app/id6804593309'
 
 export const FEATURES = [
   {
-    icon: '📈',
-    title: 'Growth charts that make sense',
-    body: 'Log weight, height, and head circumference and watch them plotted against trusted reference curves — no spreadsheets, no guesswork.',
+    icon: '🌙',
+    title: '"Is this normal?" at 3 a.m.',
+    body: 'Calm answers for the age your baby is right now, with clear signs for when to call the doctor. Based on CDC, AAP and WHO guidance, written by a pediatrician. Warning signs are always free.',
   },
   {
     icon: '🧸',
-    title: 'A milestone library grounded in pediatrics',
-    body: 'Every milestone, age, and "mention at your next checkup" flag is sourced from Nelson Essentials of Pediatrics — never invented, never alarmist.',
+    title: 'Milestones, celebrated',
+    body: 'The CDC "Learn the Signs. Act Early." checklists from 2 months to 3 years, with a small celebration each time your baby gets there.',
   },
   {
-    icon: '💬',
-    title: 'Ask the Nurse',
-    body: 'Type a question like "should she be crawling by now?" and get a warm, grounded answer pulled straight from the milestone data — no black-box AI guesses.',
+    icon: '🦷',
+    title: 'Every tooth, with its date',
+    body: 'Tap a tooth on the chart to save the day it came through, and see which teeth usually come next.',
   },
   {
-    icon: '🥣',
-    title: 'Nutrition & weaning guide',
-    body: 'Stage-by-stage feeding guidance so mealtime decisions feel confident instead of stressful.',
+    icon: '📖',
+    title: 'Firsts and moments, kept like a story',
+    body: 'First smile, first steps, first Eid: each first plays full screen, moments play like stories, and the whole year becomes a poster you can print.',
   },
   {
-    icon: '📸',
-    title: 'Growth Story recaps',
-    body: 'Monthly recap cards turn logged moments and photos into a shareable keepsake of the year.',
+    icon: '👨‍👩‍👧',
+    title: 'Mum and Dad on one timeline',
+    body: 'Send one invite link. You both see and add to the same baby, and get a note when the other adds something.',
   },
   {
-    icon: '👶',
-    title: 'Built for more than one baby',
-    body: 'Twins, siblings, or a growing family — each baby gets their own theme, timeline, and progress at a glance.',
+    icon: '🧩',
+    title: 'A new play idea every day',
+    body: 'Short activities for talking, moving, feelings and thinking, picked for your baby\u2019s age.',
   },
 ]

@@ -11,7 +11,7 @@ export const Route = createFileRoute('/')({
       {
         name: 'description',
         content:
-          'Track your baby\u2019s growth, milestones, and precious moments with a warm, private app grounded in pediatric guidance. No account, no ads, no subscriptions.',
+          'The calm baby app made by a pediatrician: know what\u2019s normal for your baby\u2019s age, follow milestones and teeth, and keep every first like a story. No ads, no account.',
       },
       { property: 'og:title', content: 'BabyMeter — Growth & Milestone Tracker' },
       {
@@ -90,11 +90,11 @@ function HeroVisual() {
 function TrustStrip() {
   const points = [
     {
-      label: 'Nelson Essentials of Pediatrics',
-      detail: 'every milestone age is sourced, never invented',
+      label: 'Made by a pediatrician',
+      detail: 'based on CDC, AAP and WHO guidance, with the sources in the app',
     },
     { label: 'No account required', detail: 'set up your baby\u2019s profile in under a minute' },
-    { label: '100% on-device', detail: 'no ads, no data sharing, no cloud sync' },
+    { label: 'Private by design', detail: 'your iPhone and your own iCloud. No ads, no tracking' },
   ]
   return (
     <section className='border-y border-[#291F24]/8 bg-white'>
@@ -148,24 +148,25 @@ function Pricing() {
     <section className='bg-[#F3EAFB]/60'>
       <div className='mx-auto max-w-4xl px-6 py-24 text-center'>
         <h2 className='font-serif text-3xl text-[#291F24] sm:text-4xl'>
-          One gentle price. No subscriptions, ever.
+          Free to start. Plus when you want it all.
         </h2>
         <p className='mx-auto mt-4 max-w-xl text-[#291F24]/65'>
-          Try every feature free for 3 days, then unlock lifetime access with a single one-time
-          purchase — yours to keep for every baby you add, forever.
+          The daily log, milestones up to your baby's age, the essential answers and every warning
+          sign are free. BabyMeter Plus unlocks the rest, yearly with a free week, monthly, or once
+          for life.
         </p>
         <div className='mx-auto mt-10 max-w-sm rounded-3xl border border-[#9987D1]/25 bg-white p-8 shadow-lg shadow-[#291F24]/5'>
           <p className='text-sm font-semibold uppercase tracking-wide text-[#9987D1]'>
-            Lifetime Access
+            BabyMeter Plus
           </p>
-          <p className='mt-3 font-serif text-4xl font-semibold text-[#291F24]'>$9.99</p>
-          <p className='mt-1 text-sm text-[#291F24]/55'>one time · after a free 3-day trial</p>
+          <p className='mt-3 font-serif text-4xl font-semibold text-[#291F24]'>1 week free</p>
+          <p className='mt-1 text-sm text-[#291F24]/55'>then yearly, monthly or lifetime · prices in the App Store</p>
           <ul className='mt-6 space-y-2 text-left text-sm text-[#291F24]/70'>
-            <li>✓ Full milestone library across every age & domain</li>
-            <li>✓ Growth charts with reference curves</li>
-            <li>✓ Nutrition & weaning guide</li>
-            <li>✓ Ask the Nurse, grounded answers</li>
-            <li>✓ Growth Story monthly recaps</li>
+            <li>✓ Milestones for every age, with notes</li>
+            <li>✓ The full "Is this normal?" guide</li>
+            <li>✓ WHO growth percentiles</li>
+            <li>✓ Family sharing with your partner</li>
+            <li>✓ Unlimited photo memories, the photo widget and every poster style</li>
           </ul>
         </div>
       </div>

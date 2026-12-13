@@ -24,23 +24,27 @@ export const Route = createFileRoute('/support')({
 const FAQS = [
   {
     q: 'Do I need to create an account?',
-    a: 'No. BabyMeter works entirely on your device with no sign-in required. Just add your baby and start tracking.',
+    a: 'No. Add your baby and start. Sign in with Apple is optional and only keeps your first name on your iPhone. You can delete it any time in Settings → Delete account.',
   },
   {
-    q: 'Will I lose my data if I delete the app?',
-    a: 'Since everything is stored locally on your phone, uninstalling the app removes its data. We recommend keeping regular iPhone backups on so your data is protected the same way your other apps are.',
+    q: 'Will I lose my data if I delete the app or change phones?',
+    a: "No, as long as iCloud is on. BabyMeter keeps your baby's data in your own private iCloud, so it comes back when you reinstall or sign in on a new iPhone.",
+  },
+  {
+    q: 'How do Mum and Dad share one timeline?',
+    a: 'With BabyMeter Plus, open Settings → Family → Send the invite link. Whoever opens it joins the same baby, and each of you gets a note when the other adds a moment, a first or a tooth.',
   },
   {
     q: 'Can I track more than one baby?',
-    a: 'Yes — add as many babies as you need from the dashboard or Settings, each with their own theme, timeline, and progress view.',
+    a: 'Yes. Add another baby from Settings with BabyMeter Plus.',
   },
   {
-    q: 'How does the free trial work?',
-    a: 'Every new install includes a free 3-day trial of the full app. Afterward, a single one-time purchase unlocks lifetime access — no subscriptions.',
+    q: 'What is BabyMeter Plus, and how do I cancel?',
+    a: 'Plus unlocks the full guide, every milestone age, growth percentiles, family sharing, unlimited photo memories, the photo widget and every poster style. It is available yearly (with a free trial), monthly or as a one-time lifetime purchase. Subscriptions renew until you cancel them in your iPhone Settings → your name → Subscriptions.',
   },
   {
-    q: 'Is the milestone information medical advice?',
-    a: 'BabyMeter grounds every milestone and age range in pediatric reference material and always frames concerns as something to "mention at your next checkup." It is meant to support — not replace — guidance from your pediatrician.',
+    q: 'Is the information medical advice?',
+    a: 'No. BabyMeter is made by a pediatrician and based on CDC, AAP and WHO guidance, but it gives general information and does not diagnose. If you are worried about your baby, call your doctor. In an emergency, call your local emergency number.',
   },
 ]
 
