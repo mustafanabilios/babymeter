@@ -27,6 +27,13 @@ struct GuideView: View {
                                     .scrollDepth()
                             }
                         }
+                        NavigationLink { SourcesView() } label: {
+                            Label(tr("Based on CDC, AAP and WHO guidance. See the sources", "مبني على إرشادات CDC وAAP ومنظمة الصحة العالمية. اطّلع على المصادر"),
+                                  systemImage: "cross.case")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Palette.inkSoft)
+                        }
+                        .padding(.top, 4)
                     } else {
                         let results = NormalGuide.search(query)
                         if results.isEmpty {

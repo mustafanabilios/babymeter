@@ -8,7 +8,8 @@ struct GrowView: View {
     @Environment(PlusStore.self) private var store
 
     enum Pane: Hashable { case milestones, body, teething }
-    @State private var section: Pane = .milestones
+    @State private var section: Pane = ScreenshotMode.demoScreen == "teething" ? .teething
+        : ScreenshotMode.demoScreen == "growth" ? .body : .milestones
     @State private var checkpoint: Int = 0
     @State private var showDoctorNotes = false
     @State private var showAddGrowth = false

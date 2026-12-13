@@ -18,6 +18,8 @@ enum ScreenshotMode {
     static let scrollToEnd = args.contains("-BMScrollEnd")
     /// -BMDemo today|grow|guide|memories opens that tab with a sample baby (Simulator only).
     static let demoTab: MainTab? = value("BMDemo").flatMap(MainTab.init(rawValue:))
+    /// -BMDemoScreen story|poster|play|family|teething|growth opens that screen over the demo tab.
+    static let demoScreen: String? = value("BMDemoScreen")
     /// -BMSplashDemo plays the launch splash in the Simulator (for recording it).
     static let splashDemo = args.contains("-BMSplashDemo")
     static var isActive: Bool { onboardingStep != nil || paywall != nil || demoTab != nil || splashDemo }
@@ -53,16 +55,21 @@ enum ScreenshotMode {
         baby.name = sampleName
         baby.sex = "boy"
         baby.birthDate = birth
-        baby.photo = photos.last
-        let firsts: [(String, Int, Data?)] = [("bath", 12, photos.count > 1 ? photos[1] : nil), ("smile", 45, photos.last),
-                                             ("laugh", 110, nil), ("steps", 340, photos.first)]
+        baby.photo = photos.count > 2 ? photos[2] : photos.last
+        func pic(_ i: Int) -> Data? { photos.indices.contains(i) ? photos[i] : nil }
+        // photos: 0 walk, 1 fifth tooth, 2 face, 3 bath, 4 outing, 5 with dad
+        let firsts: [(String, Int, Data?)] = [("bath", 12, pic(3)), ("outing", 20, pic(4)), ("smile", 45, pic(2)), ("coo", 70, nil),
+                                             ("laugh", 110, pic(5)), ("roll", 130, nil), ("sit", 190, nil), ("food", 185, nil),
+                                             ("tooth", 220, pic(1)), ("crawl", 250, nil), ("wave", 300, nil), ("stand", 320, nil),
+                                             ("steps", 340, pic(0))]
         for (kind, d, photo) in firsts {
             let f = persistence.make(FirstMoment.self, for: baby)
             f.baby = baby; f.uuid = UUID(); f.kind = kind; f.date = day(d); f.photo = photo; f.createdAt = day(d); f.createdBy = "Mom"
         }
-        for (i, photo) in photos.enumerated() {
+        for (i, idx) in [4, 3, 5, 1, 0].enumerated() {
+            guard let photo = pic(idx) else { continue }
             let m = persistence.make(Moment.self, for: baby)
-            m.baby = baby; m.uuid = UUID(); m.date = day(300 + i * 15); m.photo = photo; m.createdAt = m.date; m.createdBy = "Dad"
+            m.baby = baby; m.uuid = UUID(); m.date = day(60 + i * 70); m.photo = photo; m.createdAt = m.date; m.createdBy = i.isMultiple(of: 2) ? "Mom" : "Dad"
         }
         for (i, id) in ["O", "P", "E", "F", "D"].enumerated() {
             let t = persistence.make(ToothRecord.self, for: baby)

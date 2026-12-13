@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var editingBaby: ObjectSheet<Baby>?
     @State private var addingBaby = false
     @State private var confirmDelete = false
+    @State private var confirmDeleteAccount = false
     @State private var showOfferCode = false
     @State private var confirmStopSharing = false
     @State private var notificationsOn: Bool?
@@ -89,6 +90,13 @@ struct SettingsView: View {
             .sheet(item: $editingBaby) { item in BabyProfileEditor(baby: item.object) }
             .sheet(isPresented: $addingBaby) { BabyProfileEditor(baby: nil) }
             .offerCodeRedemption(isPresented: $showOfferCode) { _ in Task { await store.refresh() } }
+            .confirmationDialog(tr("Delete your BabyMeter account?", "حذف حسابك في بيبي ميتر؟"), isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
+                Button(tr("Delete account and all data", "حذف الحساب وكل البيانات"), role: .destructive) { deleteAccount() }
+                Button(tr("Delete account, keep my baby's data", "حذف الحساب مع الاحتفاظ ببيانات طفلي")) { state.appleUserID = nil; state.parentName = "" }
+            } message: {
+                Text(tr("Your account is your Sign in with Apple link and your name, kept only on this iPhone. BabyMeter has no server copy. Deleting all data also removes every baby, memory and photo from this iPhone and your iCloud. To also remove BabyMeter from your Apple ID, open Settings → your name → Sign in with Apple.",
+                        "حسابك هو ربط تسجيل الدخول عبر Apple واسمك، ويُحفظان على هذا الجهاز فقط. لا يحتفظ بيبي ميتر بأي نسخة على خوادمه. حذف كل البيانات يزيل أيضًا كل الأطفال والذكريات والصور من هذا الجهاز ومن iCloud الخاص بك. لإزالة بيبي ميتر من حساب Apple افتح الإعدادات ← اسمك ← تسجيل الدخول عبر Apple."))
+            }
             .confirmationDialog(tr("Delete \(baby.displayName)?", "حذف \(baby.displayName)؟"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(tr("Delete forever", "حذف نهائي"), role: .destructive) {
                     let remaining = babies.filter { $0 != baby }
@@ -101,6 +109,16 @@ struct SettingsView: View {
                 Text(tr("This can't be undone.", "لا يمكن التراجع عن هذا."))
             }
         }
+    }
+
+    /// Deletes the account (the local Sign in with Apple link and name) and every baby with all their data.
+    private func deleteAccount() {
+        for b in babies { persistence.delete(b) }
+        state.appleUserID = nil
+        state.parentName = ""
+        state.selectedBabyURI = ""
+        state.hasOnboarded = false
+        dismiss()
     }
 
     // MARK: Account
@@ -127,7 +145,8 @@ struct SettingsView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             } else {
-                Button(tr("Sign out", "تسجيل الخروج"), role: .destructive) { state.appleUserID = nil }
+                Button(tr("Sign out", "تسجيل الخروج")) { state.appleUserID = nil }
+                Button(tr("Delete account", "حذف الحساب"), role: .destructive) { confirmDeleteAccount = true }
             }
             HStack {
                 Label(tr("iCloud sync", "مزامنة iCloud"), systemImage: "icloud")
@@ -384,16 +403,6 @@ struct SettingsView: View {
                 Button(tr("Manage subscription", "إدارة الاشتراك")) { store.openManageSubscriptions() }
             }
             Button(tr("Restore purchases", "استعادة المشتريات")) { Task { _ = await store.restore() } }
-            if PaywallExperiment.isTestBuild {
-                Picker(tr("Paywall test (TestFlight)", "تجربة صفحة الدفع (TestFlight)"), selection: Binding(
-                    get: { PaywallExperiment.forced?.rawValue ?? "" },
-                    set: { PaywallExperiment.forced = PaywallVariant(rawValue: $0) }
-                )) {
-                    Text(tr("Random (\(PaywallExperiment.variant.rawValue))", "عشوائي (\(PaywallExperiment.variant.rawValue))")).tag("")
-                    ForEach(PaywallVariant.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
-                }
-                Button(tr("Show the paywall", "اعرض صفحة الدفع")) { state.paywallReason = .settings }
-            }
             Button(tr("Redeem a code", "استخدام رمز")) { showOfferCode = true }
         }
     }
@@ -569,8 +578,22 @@ struct BabyProfileEditor: View {
 // MARK: - Sources
 
 struct SourcesView: View {
+    private let links: [(String, String)] = [
+        ("CDC · Milestone checklists", "https://www.cdc.gov/act-early/milestones/index.html"),
+        ("WHO · Child Growth Standards", "https://www.who.int/tools/child-growth-standards"),
+        ("AAP · HealthyChildren.org", "https://www.healthychildren.org"),
+        ("CDC · Infant and toddler health", "https://www.cdc.gov/parents/infants/index.html"),
+    ]
+
     var body: some View {
         List {
+            Section(tr("Read the sources", "اقرأ المصادر")) {
+                ForEach(links, id: \.1) { title, url in
+                    if let u = URL(string: url) {
+                        Link(destination: u) { Label(title, systemImage: "arrow.up.right.square") }
+                    }
+                }
+            }
             Section {
                 Text(tr("Milestones: CDC & AAP \"Learn the Signs. Act Early.\" checklists, revised 2022.", "المهارات: قوائم CDC وAAP «تعلّم العلامات. تصرّف مبكرًا»، مراجعة 2022."))
                 Text(tr("Growth: WHO Child Growth Standards (weight-for-age, length/height-for-age, head circumference-for-age).", "النمو: معايير نمو الطفل لمنظمة الصحة العالمية (الوزن للعمر، الطول للعمر، محيط الرأس للعمر)."))
@@ -580,6 +603,8 @@ struct SourcesView: View {
                 Text(tr("BabyMeter provides general information and is not a medical device or a substitute for your doctor.", "يقدّم بيبي ميتر معلومات عامة، وليس جهازًا طبيًا ولا بديلًا عن طبيبك."))
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(PaperBackground())
         .navigationTitle(tr("Medical sources", "المصادر الطبية"))
     }
 }

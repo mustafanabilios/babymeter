@@ -131,7 +131,15 @@ struct RootView: View {
             } else if ScreenshotMode.onboardingStep != nil {
                 OnboardingFlow()
             } else if ScreenshotMode.demoTab != nil {
-                if let baby = babies.first { MainTabs(baby: baby, babies: Array(babies)) } else { Palette.linen.ignoresSafeArea() }
+                if let baby = babies.first {
+                    switch ScreenshotMode.demoScreen {
+                    case "story": MomentStoryScreen(baby: baby, selection: .constant(nil))
+                    case "poster": PosterSheet(baby: baby)
+                    case "play": PlayIdeasView(baby: baby)
+                    case "family": SettingsView(baby: baby, babies: Array(babies))
+                    default: MainTabs(baby: baby, babies: Array(babies))
+                    }
+                } else { Palette.linen.ignoresSafeArea() }
             } else if !state.hasOnboarded {
                 if let baby = babies.first {
                     JoinFamilyView(baby: baby)
