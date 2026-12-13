@@ -9,9 +9,9 @@ enum AppConfig {
     static let cloudContainerID = "iCloud.com.superapp.babymeterbabygrowthandmilestonbf0d3"
     static let revenueCatKey = "appl_MNQIhuASrIkDPSfvuBUoZYlSmOV"
     static let entitlementID = "premium"
-    static let privacyURL = URL(string: "https://babymeter.superapp.now/privacy")!
+    static let privacyURL = URL(string: "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#privacy")!
     static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    static let supportURL = URL(string: "https://babymeter.superapp.now/support")!
+    static let supportURL = URL(string: "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#support")!
     static let appStoreURL = URL(string: "https://apps.apple.com/app/id6804593309")!
 }
 
