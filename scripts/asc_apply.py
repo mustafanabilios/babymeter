@@ -48,10 +48,11 @@ def all_pages(path, **params):
 a = app()
 AID = a["id"]
 infos = all_pages(f"/v1/apps/{AID}/appInfos")
-info = next((i for i in infos if i["attributes"].get("appStoreState") == "PREPARE_FOR_SUBMISSION"
-             or i["attributes"].get("state") == "PREPARE_FOR_SUBMISSION"), None)
+EDITABLE = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED")
+info = next((i for i in infos if i["attributes"].get("appStoreState") in EDITABLE
+             or i["attributes"].get("state") in EDITABLE), None)
 vers = all_pages(f"/v1/apps/{AID}/appStoreVersions", **{"filter[platform]": "IOS"})
-ver = next((v for v in vers if v["attributes"].get("appStoreState") == "PREPARE_FOR_SUBMISSION"), None)
+ver = next((v for v in vers if v["attributes"].get("appStoreState") in EDITABLE), None)
 if not info or not ver:
     sys.exit("No editable app info / version found")
 note(f"appInfo {info['id']}  version {ver['id']} {ver['attributes']['versionString']}")
