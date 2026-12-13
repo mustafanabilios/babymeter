@@ -1,5 +1,6 @@
 """Fixes App Review would flag: honest age-rating answers, reviewer notes, support/privacy URLs on every locale."""
 from asc_common import *
+import json
 
 SUPPORT = "https://babymeter.superapp.now/support"
 MARKETING = "https://babymeter.superapp.now/"
@@ -65,12 +66,15 @@ if decl and decl.get("data"):
     r = patch(f"/v1/ageRatingDeclarations/{did}", {"data": {"type": "ageRatingDeclarations", "id": did, "attributes": {
         "healthOrWellnessTopics": True,
         "medicalOrTreatmentInformation": "INFREQUENT_OR_MILD",
-        "messagingAndChat": False, "userGeneratedContent": False, "advertising": False, "unrestrictedWebAccess": False}}})
+        "messagingAndChat": False, "userGeneratedContent": False, "advertising": False, "unrestrictedWebAccess": False,
+        "socialMedia": False, "sharedLocation": False, "datingAndRelationships": False}}})
+    if not r:   # some answers may be typed differently; show what the declaration looks like now
+        print(json.dumps(get(f"/v1/ageRatingDeclarations/{did}"), indent=1)[:1500], flush=True)
     print("age rating", "OK" if r else "FAIL", (r or {}).get("data", {}).get("attributes", {}).get("medicalOrTreatmentInformation") if r else "", flush=True)
     after = get(f"/v1/appInfos/{info['id']}")
     print("rating now", (after or {}).get("data", {}).get("attributes", {}).get("appStoreAgeRating"), flush=True)
 
-rd = get(f"/v1/appStoreVersions/{VID}/appStoreReviewDetail")
+rd = None and get(f"/v1/appStoreVersions/{VID}/appStoreReviewDetail")
 if rd and rd.get("data"):
     rid = rd["data"]["id"]
     r = patch(f"/v1/appStoreReviewDetails/{rid}", {"data": {"type": "appStoreReviewDetails", "id": rid,
