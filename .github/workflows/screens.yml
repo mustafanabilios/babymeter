@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: hikaya
+          ref: redesign-v2
       - uses: actions/checkout@v4
         with:
           path: tools
@@ -39,48 +39,45 @@ jobs:
       - name: Take screenshots
         run: |
           set -x
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)['devices']
-          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]
-          c=c or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
-          print(c[-1]['udid'])")
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 --dataNetwork wifi
           APP=$(find build/Build/Products -maxdepth 2 -name "*.app" | grep -v Widget | head -1)
           BID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
-          xcrun simctl install "$UDID" "$APP"
           P="$GITHUB_WORKSPACE/tools/photos"
-          export SIMCTL_CHILD_BM_PHOTOS="$P/walk.jpg,$P/tooth5.jpg,$P/face.jpg"
+          export SIMCTL_CHILD_BM_PHOTOS="$P/walk.jpg,$P/tooth5.jpg,$P/face.jpg,$P/bath.jpg,$P/outing.jpg,$P/dad.jpg"
           mkdir -p out
-          shoot() { # name, wait, args...
-            name=$1; wait=$2; shift 2
-            xcrun simctl terminate "$UDID" "$BID" || true
-            xcrun simctl launch --stdout="$PWD/out/$name.out.txt" --stderr="$PWD/out/$name.err.txt" "$UDID" "$BID" "$@"
-            sleep "$wait"
-            xcrun simctl io "$UDID" screenshot "out/$name.png"
-            xcrun simctl spawn "$UDID" launchctl list | grep -i babymeter > "out/$name.running.txt" || echo "NOT RUNNING" > "out/$name.running.txt"
+          pick() { # python filter on device name
+            xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if $1]
+          print(c[-1]['udid'])"
           }
-          shoot warmup 15 -BMDemo today
-          record() { # name, args...
-            name=$1; shift
+          shoot() { # device-tag, name, wait, args...
+            dev=$1; name=$2; wait=$3; shift 3
             xcrun simctl terminate "$UDID" "$BID" || true
-            sleep 1
-            xcrun simctl io "$UDID" recordVideo --codec=h264 --force "out/$name.mp4" &
-            REC=$!
-            sleep 1.5
             xcrun simctl launch "$UDID" "$BID" "$@"
-            sleep 5
-            kill -INT $REC; wait $REC || true
+            sleep "$wait"
+            xcrun simctl io "$UDID" screenshot "out/$dev-$name.png"
           }
-          for mode in light dark; do
-            xcrun simctl ui "$UDID" appearance $mode
-            record "splash-$mode-en" -BMSplashDemo -BMDemo today -AppleLanguages "(en)" -AppleLocale en_US
-            record "splash-$mode-ar" -BMSplashDemo -BMDemo today -AppleLanguages "(ar)" -AppleLocale ar_US
+          for dev in iphone ipad; do
+            if [ $dev = iphone ]; then UDID=$(pick "x['name'].startswith('iPhone') and 'Pro Max' in x['name']"); else UDID=$(pick "x['name'].startswith('iPad Pro') and '13' in x['name']"); fi
+            xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 --dataNetwork wifi
+            xcrun simctl ui "$UDID" appearance light
+            xcrun simctl install "$UDID" "$APP"
+            shoot $dev warmup 15 -BMDemo today
+            for lang in en ar; do
+              L="-AppleLanguages ($lang) -AppleLocale ${lang}_US"
+              for tab in today memories grow guide; do shoot $dev "$lang-$tab" 8 -BMDemo $tab $L; done
+              shoot $dev "$lang-story" 8 -BMDemo memories -BMDemoScreen story $L
+              shoot $dev "$lang-poster" 9 -BMDemo memories -BMDemoScreen poster $L
+              shoot $dev "$lang-play" 8 -BMDemo today -BMDemoScreen play $L
+              shoot $dev "$lang-family" 8 -BMDemo today -BMDemoScreen family $L
+              shoot $dev "$lang-teething" 8 -BMDemo grow -BMDemoScreen teething $L
+              shoot $dev "$lang-paywall" 8 -BMPaywall A $L
+            done
+            xcrun simctl shutdown "$UDID"
           done
-          cp ~/Library/Logs/DiagnosticReports/*BabyMeter* out/ 2>/dev/null || true
-          rm -f out/*.txt out/warmup.png
+          rm -f out/*warmup*
           ls -la out
       - name: Save screenshots to the screens-out branch
         run: |
