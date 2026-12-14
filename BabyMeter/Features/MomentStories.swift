@@ -166,6 +166,14 @@ struct MomentStoryPager: View {
         .animation(Motion.gentle, value: current)
     }
 
+    /// How far a bubble sits from the centre of the strip, 0 (centred) to 1 (a bubble or more away).
+    nonisolated private static func distance(_ proxy: GeometryProxy, size: CGFloat) -> CGFloat {
+        let frame: CGRect = proxy.frame(in: .scrollView(axis: .horizontal))
+        let viewport: CGFloat = proxy.bounds(of: .scrollView(axis: .horizontal))?.width ?? 0
+        let offset: CGFloat = abs(frame.midX - viewport / 2)
+        return min(offset / (size * 1.7), 1)
+    }
+
     private func bubbles(_ moments: [Moment]) -> some View {
         let size = Self.bubbleSize
         return ScrollView(.horizontal) {
@@ -174,10 +182,8 @@ struct MomentStoryPager: View {
                     MomentBubble(moment: moment, index: index, selected: moment.objectID == selection, size: size)
                         .matchedTransitionSource(id: moment.objectID, in: zoom)
                         .visualEffect { content, proxy in
-                            let frame = proxy.frame(in: .scrollView(axis: .horizontal))
-                            let viewport = proxy.bounds(of: .scrollView(axis: .horizontal))?.width ?? 0
-                            let d = min(abs(frame.midX - viewport / 2) / (size * 1.7), 1)
-                            return content.scaleEffect(1.26 - 0.42 * d).opacity(1 - 0.45 * d)
+                            let d = Self.distance(proxy, size: size)
+                            return content.scaleEffect(1.26 - 0.42 * d).opacity(1.0 - 0.45 * Double(d))
                         }
                         .onTapGesture {
                             if moment.objectID == selection {

@@ -206,13 +206,14 @@ struct ActivityArt: View {
         case .hide:
             let p = phase(t, 3)
             let lift: CGFloat = p < 0.35 ? 0 : (p < 0.65 ? (p - 0.35) / 0.3 : (p < 0.85 ? 1 : 1 - (p - 0.85) / 0.15))
+            let lidOpacity: Double = 1.0 - Double(lift) * 0.15
             ZStack {
                 symbol("teddybear.fill", 0.3, Palette.butter).offset(y: s * 0.08)
                 RoundedRectangle(cornerRadius: s * 0.1).fill(Palette.sky)
                     .frame(width: s * 0.56, height: s * 0.36)
                     .rotationEffect(.degrees(-lift * 18), anchor: .bottomLeading)
                     .offset(x: lift * s * 0.12, y: s * 0.1 - lift * s * 0.24)
-                    .opacity(1 - lift * 0.15)
+                    .opacity(lidOpacity)
                 symbol("sparkles", 0.14, Palette.clay).offset(x: s * 0.22, y: -s * 0.16).opacity(lift)
             }
 
