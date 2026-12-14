@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       TEAM_ID: 6725Y7P8X6
