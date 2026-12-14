@@ -13,6 +13,9 @@ final class SyncStatus {
     private(set) var lastSuccess: Date?
     private(set) var lastError: String?
     var lastShareError: String?
+    /// The last time this phone sent its changes to iCloud, and the last time it received the family's.
+    private(set) var lastSent: Date?
+    private(set) var lastReceived: Date?
 
     private var observer: NSObjectProtocol?
 
@@ -28,12 +31,15 @@ final class SyncStatus {
             let error = event.error.map(SyncStatus.describe)
             let end = event.endDate
             let isSetup = event.type == .setup
+            let kind = event.type
             Task { @MainActor in
                 if let error {
                     SyncStatus.shared.lastError = error
                 } else if !isSetup {
                     SyncStatus.shared.lastSuccess = end
                     SyncStatus.shared.lastError = nil
+                    if kind == .export { SyncStatus.shared.lastSent = end }
+                    if kind == .import { SyncStatus.shared.lastReceived = end }
                 }
             }
         }

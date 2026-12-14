@@ -277,6 +277,10 @@ struct SettingsView: View {
                 } else if let date = status.lastSuccess {
                     Text(tr("Synced \(date.formatted(.relative(presentation: .named)))", "تمت المزامنة \(date.formatted(.relative(presentation: .named)))"))
                         .font(.footnote).foregroundStyle(Palette.inkSoft)
+                    // Which way the last sync went: helps tell "not sent" from "not received" when sharing.
+                    Text(tr("Sent \(status.lastSent.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–") · Received \(status.lastReceived.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–")",
+                            "أُرسل \(status.lastSent.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–") · وصل \(status.lastReceived.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–")"))
+                        .font(.caption2).foregroundStyle(Palette.inkFaint)
                 } else {
                     Text(tr("Syncing through iCloud", "المزامنة عبر iCloud")).font(.footnote).foregroundStyle(Palette.inkSoft)
                 }
