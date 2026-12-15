@@ -21,7 +21,7 @@
 BabyMeter is free on the App Store for iPhone and iPad, in English and Arabic. BabyMeter Plus is available as a yearly or monthly subscription, or a one-time lifetime purchase.
 
 - App Store: https://apps.apple.com/app/id6804593309
-- Website: https://babymeter.superapp.now
+- Website: https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL
 - Images: this press kit (images/)
 
 **Contact:** Mustafa Nabil · [email] · X: @MustafaNabilMD

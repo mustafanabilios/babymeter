@@ -21,7 +21,7 @@
 BabyMeter مجاني على App Store للآيفون والآيباد، بالعربية والإنجليزية. يتوفر BabyMeter Plus باشتراك سنوي أو شهري، أو بشراء واحد مدى الحياة.
 
 - App Store: https://apps.apple.com/app/id6804593309
-- الموقع: https://babymeter.superapp.now
+- الموقع: https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL
 
 **للتواصل:** مصطفى نبيل · [البريد] · X: @MustafaNabilMD
 

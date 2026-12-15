@@ -97,7 +97,7 @@ BabyMeter is free to download and use. BabyMeter Plus unlocks the full guide, ev
 • Plus Annual and Plus Monthly are auto-renewable subscriptions. Plus Lifetime is a one-time purchase.
 • Payment is charged to your Apple Account when you confirm the purchase. A subscription renews automatically unless you cancel it at least 24 hours before the end of the current period. Your account is charged for the renewal within the 24 hours before the period ends. You can manage or cancel subscriptions in your App Store account settings. Any unused part of a free trial ends when you buy a subscription.
 
-Privacy Policy: https://babymeter.superapp.now/privacy
+Privacy Policy: https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#privacy
 Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 
 BabyMeter is for information and keepsakes. It is not a medical device and does not diagnose. If you are worried about your baby, contact your doctor. In an emergency, call your local emergency number.
@@ -145,7 +145,7 @@ BabyMeter Plus
 • الاشتراك السنوي والشهري يتجددان تلقائيًا، وخيار مدى الحياة دفعة واحدة.
 • يُخصم المبلغ من حساب Apple عند تأكيد الشراء. يتجدد الاشتراك تلقائيًا ما لم تُلغِه قبل نهاية الفترة الحالية بـ24 ساعة على الأقل، ويُخصم التجديد خلال الـ24 ساعة الأخيرة من الفترة. يمكنك إدارة الاشتراك أو إلغاؤه من إعدادات حسابك في App Store. ينتهي أي جزء غير مستخدم من التجربة المجانية عند شراء اشتراك.
 
-سياسة الخصوصية: https://babymeter.superapp.now/privacy
+سياسة الخصوصية: https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#privacy
 شروط الاستخدام (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 
 BabyMeter للمعلومات وحفظ الذكريات، وليس جهازًا طبيًا ولا يقدّم تشخيصًا. إذا كنت قلقًا على طفلك فتواصل مع طبيبك، وفي الطوارئ اتصل برقم الطوارئ المحلي.

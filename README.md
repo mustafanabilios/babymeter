@@ -18,6 +18,10 @@ https://claude.ai/artifact/Rqs6bU2pczCeQ7xbhfU5oK
 | [10-in-app-events.md](10-in-app-events.md) | أحداث داخل التطبيق |
 | [11-paywall.md](11-paywall.md) | مراجعة الـ paywall والتصميم الجديد |
 | [12-metrics.md](12-metrics.md) | ماذا تراقب كل أسبوع ومتى تغيّر |
+| [screenshots/](screenshots/) | صور المتجر الرسمية (لقطات حقيقية من التطبيق) لـ 8 لغات: آيفون وآيباد، 7 صور لكل جهاز |
+| [banners-16x9/](banners-16x9/) | بانر 16:9 لكل سوق (عربي، إنجليزي أمريكي وبريطاني، إسباني، برتغالي، فرنسي، ألماني، تركي) |
+
+موقع التطبيق (الرئيسية، الخصوصية، الدعم): https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL
 
 قواعد ثابتة:
 
