@@ -47,51 +47,58 @@ enum SearchText {
     /// Words that mean the same thing to a worried parent, in both languages.
     /// A query word that matches one of these finds text with any of the others.
     static let synonyms: [[String]] = [
-        ["fever", "temperature", "temp", "feverish", "حراره", "سخونه", "سخن", "حمي", "مسخن"],
-        ["teeth", "tooth", "teething", "gum", "سن", "اسنان", "تسنين", "ضرس", "لثه"],
-        ["sleep", "nap", "naps", "night", "bedtime", "نوم", "ينام", "قيلوله", "سهر", "الليل"],
-        ["feed", "feeding", "milk", "breast", "bottle", "formula", "nursing", "رضاعه", "رضعه", "حليب", "ترضع", "يرضع", "رضاعة"],
-        ["food", "solids", "eat", "eating", "puree", "اكل", "طعام", "يأكل", "ياكل", "وجبه"],
-        ["poop", "stool", "diaper", "nappy", "pee", "constipation", "diarrhea", "براز", "حفاض", "بول", "امساك", "اسهال", "كاكا", "خروج"],
-        ["cry", "crying", "colic", "fussy", "cries", "بكاء", "بكا", "يبكي", "مغص", "نق"],
-        ["smile", "smiling", "smiles", "laugh", "laughing", "ابتسامه", "يبتسم", "بسمه", "ضحك", "ضحكه", "يضحك"],
-        ["walk", "walking", "steps", "step", "مشي", "يمشي", "خطوه", "خطوات"],
-        ["crawl", "crawling", "حبو", "يحبي", "زحف", "يزحف"],
-        ["sit", "sitting", "sits", "جلوس", "يجلس", "قعود", "يقعد"],
-        ["roll", "rolls", "rolling", "تقلب", "يتقلب", "ينقلب", "يقلب"],
-        ["stand", "standing", "وقوف", "يقف", "واقف"],
-        ["talk", "talking", "word", "words", "babble", "babbling", "mama", "dada", "speech", "كلام", "كلمه", "يتكلم", "ماما", "بابا", "مناغاه", "يناغي"],
-        ["vomit", "vomiting", "spit", "reflux", "قيء", "قيئ", "استفراغ", "ترجيع", "ارتجاع", "يستفرغ"],
-        ["rash", "skin", "eczema", "spots", "acne", "طفح", "بشره", "حبوب", "اكزيما", "جلد"],
+        ["fever", "temperature", "fiebre", "calentura", "febre", "fievre", "fieber", "ates", "ateş", "temp", "feverish", "حراره", "سخونه", "سخن", "حمي", "مسخن"],
+        ["teeth", "tooth", "dientes", "diente", "denticion", "dentes", "dente", "denticao", "dents", "dent", "zahne", "zahn", "zahnen", "dis", "disler", "diş", "dişler", "teething", "gum", "سن", "اسنان", "تسنين", "ضرس", "لثه"],
+        ["sleep", "nap", "sueno", "dormir", "siesta", "sono", "soneca", "sommeil", "sieste", "schlaf", "schlafen", "uyku", "uyumak", "naps", "night", "bedtime", "نوم", "ينام", "قيلوله", "سهر", "الليل"],
+        ["feed", "feeding", "lactancia", "leche", "biberon", "amamantar", "amamentacao", "leite", "mamadeira", "allaitement", "lait", "stillen", "milch", "flasche", "emzirme", "süt", "sut", "biberon", "milk", "breast", "bottle", "formula", "nursing", "رضاعه", "رضعه", "حليب", "ترضع", "يرضع", "رضاعة"],
+        ["food", "solids", "comida", "papilla", "alimentacao", "papinha", "nourriture", "repas", "essen", "brei", "beikost", "yemek", "ek gida", "eat", "eating", "puree", "اكل", "طعام", "يأكل", "ياكل", "وجبه"],
+        ["poop", "stool", "popo", "caca", "panal", "estrenimiento", "diarrea", "coco", "fralda", "prisao de ventre", "diarreia", "couche", "selles", "constipation", "windel", "stuhl", "verstopfung", "durchfall", "kaka", "bez", "kabizlik", "ishal", "diaper", "nappy", "pee", "constipation", "diarrhea", "براز", "حفاض", "بول", "امساك", "اسهال", "كاكا", "خروج"],
+        ["cry", "crying", "llanto", "llora", "colico", "choro", "chora", "colica", "pleurs", "pleure", "coliques", "weinen", "schreien", "koliken", "aglama", "ağlama", "aglıyor", "kolik", "colic", "fussy", "cries", "بكاء", "بكا", "يبكي", "مغص", "نق"],
+        ["smile", "smiling", "sonrisa", "sonrie", "risa", "sorriso", "sorri", "risada", "sourire", "rire", "lacheln", "lachen", "gulumseme", "gülümseme", "gulme", "smiles", "laugh", "laughing", "ابتسامه", "يبتسم", "بسمه", "ضحك", "ضحكه", "يضحك"],
+        ["walk", "walking", "caminar", "pasos", "andar", "passos", "marcher", "pas", "laufen", "schritte", "yurume", "yürüme", "adim", "adım", "steps", "step", "مشي", "يمشي", "خطوه", "خطوات"],
+        ["crawl", "crawling", "gatear", "gatinhar", "ramper", "quatre pattes", "krabbeln", "emekleme", "حبو", "يحبي", "زحف", "يزحف"],
+        ["sit", "sitting", "sentarse", "sentado", "sentar", "sentado", "assis", "assoir", "sitzen", "oturma", "oturmak", "sits", "جلوس", "يجلس", "قعود", "يقعد"],
+        ["roll", "rolls", "voltearse", "girar", "rolar", "virar", "retourner", "drehen", "umdrehen", "donme", "dönme", "rolling", "تقلب", "يتقلب", "ينقلب", "يقلب"],
+        ["stand", "standing", "pararse", "ficar de pe", "debout", "stehen", "ayakta", "وقوف", "يقف", "واقف"],
+        ["talk", "talking", "hablar", "palabras", "balbuceo", "falar", "palavras", "parler", "mots", "babillage", "sprechen", "worter", "brabbeln", "konusma", "konuşma", "kelime", "word", "words", "babble", "babbling", "mama", "dada", "speech", "كلام", "كلمه", "يتكلم", "ماما", "بابا", "مناغاه", "يناغي"],
+        ["vomit", "vomiting", "vomito", "reflujo", "regurgitar", "vomitar", "golfada", "refluxo", "vomissement", "reflux", "erbrechen", "spucken", "kusma", "reflü", "spit", "reflux", "قيء", "قيئ", "استفراغ", "ترجيع", "ارتجاع", "يستفرغ"],
+        ["rash", "skin", "sarpullido", "piel", "eccema", "erupcao", "pele", "assadura", "eruption", "peau", "eczema", "ausschlag", "haut", "ekzem", "pisik", "cilt", "egzama", "eczema", "spots", "acne", "طفح", "بشره", "حبوب", "اكزيما", "جلد"],
         ["breath", "breathing", "breathe", "تنفس", "نفس", "يتنفس"],
-        ["cough", "cold", "sneeze", "sneezing", "congestion", "سعال", "كحه", "زكام", "رشح", "عطس", "عطاس"],
-        ["hiccup", "hiccups", "حازوقه", "فواق", "زغطه"],
+        ["cough", "cold", "tos", "resfriado", "estornudo", "tosse", "resfriado", "espirro", "toux", "rhume", "eternuement", "husten", "schnupfen", "niesen", "oksuruk", "öksürük", "nezle", "hapsirma", "sneeze", "sneezing", "congestion", "سعال", "كحه", "زكام", "رشح", "عطس", "عطاس"],
+        ["hiccup", "hiccups", "hipo", "soluco", "hoquet", "schluckauf", "hickiri", "hıçkırık", "حازوقه", "فواق", "زغطه"],
         ["head", "soft", "fontanelle", "راس", "يافوخ"],
-        ["bath", "bathing", "حمام", "استحمام", "تحميم"],
-        ["play", "game", "games", "toy", "toys", "لعب", "لعبه", "العاب", "يلعب"],
-        ["weight", "length", "height", "growth", "grow", "وزن", "طول", "نمو", "الطول", "الوزن"],
-        ["photo", "photos", "picture", "video", "صوره", "صور", "فيديو"],
-        ["first", "firsts", "اول", "الاوائل", "اوائل"],
+        ["bath", "bathing", "bano", "banho", "bain", "baden", "banyo", "حمام", "استحمام", "تحميم"],
+        ["play", "game", "jugar", "juego", "juguete", "brincar", "brincadeira", "brinquedo", "jouer", "jeu", "jouet", "spielen", "spiel", "spielzeug", "oyun", "oyuncak", "games", "toy", "toys", "لعب", "لعبه", "العاب", "يلعب"],
+        ["weight", "length", "peso", "talla", "crecimiento", "altura", "crescimento", "poids", "taille", "croissance", "gewicht", "grosse", "wachstum", "kilo", "boy", "buyume", "büyüme", "height", "growth", "grow", "وزن", "طول", "نمو", "الطول", "الوزن"],
+        ["photo", "photos", "foto", "fotos", "imagen", "foto", "bild", "fotograf", "fotoğraf", "resim", "video", "picture", "video", "صوره", "صور", "فيديو"],
+        ["first", "firsts", "primera", "primero", "primeira", "primeiro", "premiere", "premier", "erste", "erster", "ersten", "ilk", "اول", "الاوائل", "اوائل"],
         ["eyes", "eye", "عين", "عيون", "عينين"],
         ["hair", "شعر"],
     ].map { $0.map(SearchText.fold) }
 
     /// A query word plus everything that means the same.
+    /// The typed word comes first; it matches anywhere. Synonyms of three letters or fewer
+    /// match only whole words, so "pas" (steps) does not find "passes".
     static func expand(_ token: String) -> [String] {
         var out = [token]
         for group in synonyms where group.contains(where: { $0 == token || ($0.count > 3 && token.count > 3 && ($0.hasPrefix(token) || token.hasPrefix($0))) }) {
-            out.append(contentsOf: group)
+            for word in group where !out.contains(word) { out.append(word) }
         }
-        return Array(Set(out))
+        return out
+    }
+
+    static func words(_ folded: String) -> Set<String> {
+        Set(folded.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty })
     }
 
     /// "6 months", "شهر ٦", "٦ شهور", "month 6", "6m": the age in months the parent is asking about.
     static func monthQuery(_ query: String) -> Int? {
         let words = fold(query).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
-        let monthWords: Set<String> = ["month", "months", "mo", "mos", "m", "شهر", "شهور", "اشهر", "شهرين", "الشهر"]
+        let monthWords: Set<String> = ["month", "months", "mo", "mos", "m", "شهر", "شهور", "اشهر", "شهرين", "الشهر",
+                                        "mes", "meses", "mois", "monat", "monate", "monaten", "monats", "ay", "aylik", "aylık"].reduce(into: []) { $0.insert(fold($1)) }
         guard let index = words.firstIndex(where: { Int($0) != nil }) else {
             if words.contains("شهرين") { return 2 }
-            if words.contains("سنه") || words.contains("year") { return 12 }
+            if ["سنه", "year", "ano", "an", "jahr", "yil", "yıl"].contains(where: words.contains) { return 12 }
             return nil
         }
         let n = Int(words[index])!
@@ -153,11 +160,17 @@ enum SearchEngine {
         let expanded = tokens.map(SearchText.expand)
 
         /// Every query word must be found (or a word meaning the same). Title hits rank above body hits.
+        func found(_ options: [String], in text: String, words: Set<String>) -> Bool {
+            options.enumerated().contains { i, term in
+                i == 0 || term.count > 3 ? text.contains(term) : words.contains(term)
+            }
+        }
+
         func score(_ hay: Hay) -> Int? {
             var total = 0
             for options in expanded {
-                if options.contains(where: { hay.title.contains($0) }) { total += 3 }
-                else if options.contains(where: { hay.body.contains($0) }) { total += 1 }
+                if found(options, in: hay.title, words: hay.titleWords) { total += 3 }
+                else if found(options, in: hay.body, words: hay.bodyWords) { total += 1 }
                 else { return nil }
             }
             return total
@@ -191,9 +204,13 @@ enum SearchEngine {
     struct Hay {
         let title: String
         let body: String
+        let titleWords: Set<String>
+        let bodyWords: Set<String>
         init(title: [String], body: [String]) {
             self.title = SearchText.fold(title.joined(separator: " "))
             self.body = SearchText.fold(body.joined(separator: " "))
+            self.titleWords = SearchText.words(self.title)
+            self.bodyWords = SearchText.words(self.body)
         }
     }
 
@@ -228,14 +245,16 @@ enum SearchEngine {
 
     private static let urgent: [(words: [String], sign: Int)] = [
         (["صعوبه تنفس", "صعوبه في التنفس", "ضيق تنفس", "ضيق نفس", "مش قادر يتنفس", "ما بيتنفس", "لا يتنفس", "ما يتنفس", "يختنق", "اختناق", "شرقان",
-          "struggling to breathe", "cant breathe", "can't breathe", "not breathing", "trouble breathing", "difficulty breathing", "choking", "stopped breathing"], 0),
-        (["ازرق", "ازرقاق", "زرقه", "شفايفه زرق", "رمادي", "blue lips", "turning blue", "blue face", "grey lips", "gray lips"], 1),
-        (["لا يستجيب", "ما بيستجيب", "ما يستجيب", "رخو", "رخاوه", "مرخي", "صعب يصحى", "ما بيصحى", "unresponsive", "floppy", "limp", "wont wake", "won't wake", "hard to wake"], 2),
-        (["تشنج", "تشنجات", "نوبه", "ارتعاش", "seizure", "seizures", "convulsion", "fitting"], 3),
+          "struggling to breathe", "cant breathe", "can't breathe", "not breathing", "trouble breathing", "difficulty breathing", "choking", "stopped breathing",
+          "no respira", "le cuesta respirar", "dificultad para respirar", "se ahoga", "nao respira", "falta de ar", "dificuldade para respirar", "engasgado",
+          "ne respire pas", "difficulte a respirer", "s etouffe", "atemnot", "atmet nicht", "erstickt", "nefes darligi", "nefes alamiyor", "boguluyor"], 0),
+        (["ازرق", "ازرقاق", "زرقه", "شفايفه زرق", "رمادي", "blue lips", "turning blue", "blue face", "grey lips", "gray lips", "labios azules", "labios morados", "labios roxos", "levres bleues", "blaue lippen", "morarmis", "mor dudak"], 1),
+        (["لا يستجيب", "ما بيستجيب", "ما يستجيب", "رخو", "رخاوه", "مرخي", "صعب يصحى", "ما بيصحى", "unresponsive", "floppy", "limp", "wont wake", "won't wake", "hard to wake", "no responde", "nao responde", "ne repond pas", "reagiert nicht", "tepki vermiyor", "uyanmiyor"], 2),
+        (["تشنج", "تشنجات", "نوبه", "ارتعاش", "seizure", "seizures", "convulsion", "fitting", "convulsiones", "convulsao", "convulsoes", "crise convulsive", "krampfanfall", "fieberkrampf", "nobet", "havale"], 3),
         (["طفح لا يختفي", "بقع لا تختفي", "rash that does not fade", "non blanching", "doesn't fade", "does not fade"], 5),
-        (["قيء اخضر", "استفراغ اخضر", "دم في القيء", "دم في البراز", "براز فيه دم", "قيء فيه دم", "green vomit", "blood in vomit", "blood in poop", "bloody stool", "blood in stool"], 6),
-        (["جفاف", "ما في حفاض مبلل", "لا يبلل", "dehydration", "dehydrated", "no wet diaper"], 7),
-        (["بطاريه", "ابتلع", "بلع", "مغناطيس", "تسمم", "سم", "swallowed", "button battery", "battery", "magnet", "poison", "poisoning"], 8),
+        (["قيء اخضر", "استفراغ اخضر", "دم في القيء", "دم في البراز", "براز فيه دم", "قيء فيه دم", "green vomit", "blood in vomit", "blood in poop", "bloody stool", "blood in stool", "sangre", "sangue", "du sang", "blut", "kan"], 6),
+        (["جفاف", "ما في حفاض مبلل", "لا يبلل", "dehydration", "dehydrated", "no wet diaper", "deshidratacion", "desidratacao", "deshydratation", "dehydriert", "austrocknung", "susuz kalma"], 7),
+        (["بطاريه", "ابتلع", "بلع", "مغناطيس", "تسمم", "سم", "swallowed", "button battery", "battery", "magnet", "poison", "poisoning", "pila", "trago", "engoliu", "bateria", "pile", "avale", "batterie", "verschluckt", "giftig", "pil", "yuttu", "zehir"], 8),
     ]
 
     /// The emergency sign a query points to, if any. A fever in a baby under 3 months always counts.
