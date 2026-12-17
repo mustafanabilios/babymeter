@@ -6,6 +6,8 @@ import TipKit
 /// in Arabic or English, by word or by age ("6 months", "شهر ٦").
 struct SearchView: View {
     @ObservedObject var baby: Baby
+    /// Pre-filled by the screenshot workflow only.
+    var initialQuery: String = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var state
     @Environment(PlusStore.self) private var store
@@ -39,7 +41,8 @@ struct SearchView: View {
             results = SearchEngine.search(query, baby: baby)
         }
         .onAppear {
-            focused = true
+            if !initialQuery.isEmpty { query = initialQuery }
+            focused = !ScreenshotMode.isActive
             Task { await SearchTip.opened.donate() }
         }
         .searchDestinations($target, baby: baby)

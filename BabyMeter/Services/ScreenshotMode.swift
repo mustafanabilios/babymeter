@@ -20,6 +20,7 @@ enum ScreenshotMode {
     static let demoTab: MainTab? = value("BMDemo").flatMap(MainTab.init(rawValue:))
     /// -BMDemoScreen story|poster|play|family|teething|growth opens that screen over the demo tab.
     static let demoScreen: String? = value("BMDemoScreen")
+    static let searchQuery: String = value("BMSearch") ?? ""
     /// -BMSplashDemo plays the launch splash in the Simulator (for recording it).
     static let splashDemo = args.contains("-BMSplashDemo")
     static var isActive: Bool { onboardingStep != nil || paywall != nil || demoTab != nil || splashDemo }

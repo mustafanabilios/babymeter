@@ -149,6 +149,7 @@ struct RootView: View {
                     case "poster": PosterSheet(baby: baby)
                     case "play": PlayIdeasView(baby: baby)
                     case "family": SettingsView(baby: baby, babies: Array(babies))
+                    case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
                     default: MainTabs(baby: baby, babies: Array(babies))
                     }
                 } else { Palette.linen.ignoresSafeArea() }
