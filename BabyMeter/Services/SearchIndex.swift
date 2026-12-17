@@ -1,0 +1,371 @@
+import CoreData
+import CoreSpotlight
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+// MARK: - Matching text the way parents type it
+
+/// Folds text so a search finds what the parent meant, in Arabic or English:
+/// case, diacritics and harakat are ignored, أ إ آ ٱ → ا, ة → ه, ى → ي, ؤ → و, ئ → ي,
+/// the tatweel goes, and Arabic-Indic digits become 0–9.
+enum SearchText {
+    static func fold(_ text: String) -> String {
+        let s = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        var out = String.UnicodeScalarView()
+        for u in s.unicodeScalars {
+            let v = u.value
+            // Tatweel, harakat (and a separate hamza mark), superscript alef: dropped.
+            if v == 0x0640 || (0x064B...0x065F).contains(v) || v == 0x0670 { continue }
+            switch v {
+            case 0x0622, 0x0623, 0x0625, 0x0671: out.append(Unicode.Scalar(0x0627)!)   // آ أ إ ٱ → ا
+            case 0x0629: out.append(Unicode.Scalar(0x0647)!)                           // ة → ه
+            case 0x0649, 0x0626: out.append(Unicode.Scalar(0x064A)!)                   // ى ئ → ي
+            case 0x0624: out.append(Unicode.Scalar(0x0648)!)                           // ؤ → و
+            case 0x0660...0x0669: out.append(Unicode.Scalar(v - 0x0660 + 0x30)!)       // ٠–٩
+            case 0x06F0...0x06F9: out.append(Unicode.Scalar(v - 0x06F0 + 0x30)!)       // ۰–۹
+            default: out.append(u)
+            }
+        }
+        return String(out)
+    }
+
+    /// The words of a query, folded, with a leading Arabic "ال" or "وال" dropped from longer words.
+    static func tokens(_ query: String) -> [String] {
+        fold(query)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .map { word in
+                for prefix in ["وال", "بال", "لل", "ال"] where word.hasPrefix(prefix) && word.count > prefix.count + 2 {
+                    return String(word.dropFirst(prefix.count))
+                }
+                return word
+            }
+    }
+
+    /// Words that mean the same thing to a worried parent, in both languages.
+    /// A query word that matches one of these finds text with any of the others.
+    static let synonyms: [[String]] = [
+        ["fever", "temperature", "temp", "feverish", "حراره", "سخونه", "سخن", "حمي", "مسخن"],
+        ["teeth", "tooth", "teething", "gum", "سن", "اسنان", "تسنين", "ضرس", "لثه"],
+        ["sleep", "nap", "naps", "night", "bedtime", "نوم", "ينام", "قيلوله", "سهر", "الليل"],
+        ["feed", "feeding", "milk", "breast", "bottle", "formula", "nursing", "رضاعه", "رضعه", "حليب", "ترضع", "يرضع", "رضاعة"],
+        ["food", "solids", "eat", "eating", "puree", "اكل", "طعام", "يأكل", "ياكل", "وجبه"],
+        ["poop", "stool", "diaper", "nappy", "pee", "constipation", "diarrhea", "براز", "حفاض", "بول", "امساك", "اسهال", "كاكا", "خروج"],
+        ["cry", "crying", "colic", "fussy", "cries", "بكاء", "بكا", "يبكي", "مغص", "نق"],
+        ["smile", "smiling", "smiles", "laugh", "laughing", "ابتسامه", "يبتسم", "بسمه", "ضحك", "ضحكه", "يضحك"],
+        ["walk", "walking", "steps", "step", "مشي", "يمشي", "خطوه", "خطوات"],
+        ["crawl", "crawling", "حبو", "يحبي", "زحف", "يزحف"],
+        ["sit", "sitting", "sits", "جلوس", "يجلس", "قعود", "يقعد"],
+        ["roll", "rolls", "rolling", "تقلب", "يتقلب", "ينقلب", "يقلب"],
+        ["stand", "standing", "وقوف", "يقف", "واقف"],
+        ["talk", "talking", "word", "words", "babble", "babbling", "mama", "dada", "speech", "كلام", "كلمه", "يتكلم", "ماما", "بابا", "مناغاه", "يناغي"],
+        ["vomit", "vomiting", "spit", "reflux", "قيء", "قيئ", "استفراغ", "ترجيع", "ارتجاع", "يستفرغ"],
+        ["rash", "skin", "eczema", "spots", "acne", "طفح", "بشره", "حبوب", "اكزيما", "جلد"],
+        ["breath", "breathing", "breathe", "تنفس", "نفس", "يتنفس"],
+        ["cough", "cold", "sneeze", "sneezing", "congestion", "سعال", "كحه", "زكام", "رشح", "عطس", "عطاس"],
+        ["hiccup", "hiccups", "حازوقه", "فواق", "زغطه"],
+        ["head", "soft", "fontanelle", "راس", "يافوخ"],
+        ["bath", "bathing", "حمام", "استحمام", "تحميم"],
+        ["play", "game", "games", "toy", "toys", "لعب", "لعبه", "العاب", "يلعب"],
+        ["weight", "length", "height", "growth", "grow", "وزن", "طول", "نمو", "الطول", "الوزن"],
+        ["photo", "photos", "picture", "video", "صوره", "صور", "فيديو"],
+        ["first", "firsts", "اول", "الاوائل", "اوائل"],
+        ["eyes", "eye", "عين", "عيون", "عينين"],
+        ["hair", "شعر"],
+    ].map { $0.map(SearchText.fold) }
+
+    /// A query word plus everything that means the same.
+    static func expand(_ token: String) -> [String] {
+        var out = [token]
+        for group in synonyms where group.contains(where: { $0 == token || ($0.count > 3 && token.count > 3 && ($0.hasPrefix(token) || token.hasPrefix($0))) }) {
+            out.append(contentsOf: group)
+        }
+        return Array(Set(out))
+    }
+
+    /// "6 months", "شهر ٦", "٦ شهور", "month 6", "6m": the age in months the parent is asking about.
+    static func monthQuery(_ query: String) -> Int? {
+        let words = fold(query).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        let monthWords: Set<String> = ["month", "months", "mo", "mos", "m", "شهر", "شهور", "اشهر", "شهرين", "الشهر"]
+        guard let index = words.firstIndex(where: { Int($0) != nil }) else {
+            if words.contains("شهرين") { return 2 }
+            if words.contains("سنه") || words.contains("year") { return 12 }
+            return nil
+        }
+        let n = Int(words[index])!
+        guard (0...36).contains(n) else { return nil }
+        let nearby = words[max(0, index - 1)...min(words.count - 1, index + 1)]
+        if nearby.contains(where: { monthWords.contains($0) }) { return n }
+        if words[index].hasSuffix("m") { return n }
+        return nil
+    }
+}
+
+// MARK: - Results
+
+enum SearchTarget: Identifiable, Hashable {
+    case moment(NSManagedObjectID)
+    case first(String)
+    case article(String)
+    case emergency
+    case play(String)
+
+    var id: String {
+        switch self {
+        case .moment(let id): "moment:" + id.uriRepresentation().absoluteString
+        case .first(let id): "first:" + id
+        case .article(let id): "guide:" + id
+        case .emergency: "emergency"
+        case .play(let id): "play:" + id
+        }
+    }
+}
+
+struct SearchResults {
+    var moments: [Moment] = []
+    var firsts: [ReelItem] = []
+    var milestones: [Milestone] = []
+    var articles: [NormalArticle] = []
+    var play: [PlayActivity] = []
+    var danger: LText?
+    var month: Int?
+
+    var isEmpty: Bool { moments.isEmpty && firsts.isEmpty && milestones.isEmpty && articles.isEmpty && play.isEmpty }
+}
+
+@MainActor
+enum SearchEngine {
+    static func search(_ query: String, baby: Baby) -> SearchResults {
+        var results = SearchResults()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return results }
+        results.danger = danger(in: trimmed, baby: baby)
+
+        if let month = SearchText.monthQuery(trimmed) {
+            results.month = month
+            return byMonth(month, baby: baby, into: results)
+        }
+
+        let tokens = SearchText.tokens(trimmed)
+        guard !tokens.isEmpty else { return results }
+        let expanded = tokens.map(SearchText.expand)
+
+        /// Every query word must be found (or a word meaning the same). Title hits rank above body hits.
+        func score(title: [String], body: [String]) -> Int? {
+            let t = SearchText.fold(title.joined(separator: " "))
+            let b = SearchText.fold(body.joined(separator: " "))
+            var total = 0
+            for options in expanded {
+                if options.contains(where: { t.contains($0) }) { total += 3 }
+                else if options.contains(where: { b.contains($0) }) { total += 1 }
+                else { return nil }
+            }
+            return total
+        }
+
+        func ranked<T>(_ items: [T], limit: Int, _ fields: (T) -> (title: [String], body: [String])) -> [T] {
+            items.enumerated()
+                .compactMap { pair -> (Int, Int, T)? in
+                    let f = fields(pair.element)
+                    return score(title: f.title, body: f.body).map { ($0, pair.offset, pair.element) }
+                }
+                .sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }
+                .prefix(limit)
+                .map { $0.2 }
+        }
+
+        let birth = baby.birth
+        results.moments = ranked(baby.momentList, limit: 24) { m in
+            ([m.note ?? ""], [m.date.map { BabyAge.text(birthDate: birth, at: $0) } ?? ""])
+        }
+        results.firsts = ranked(FirstsReelData.items(for: baby), limit: 12) { item in
+            ([item.first?.title ?? "", item.kind.title.en, item.kind.title.ar], [item.first?.note ?? ""])
+        }
+        results.milestones = ranked(Milestones.all, limit: 8) { m in
+            ([m.text.en, m.text.ar], [m.area.title.en, m.area.title.ar])
+        }
+        results.articles = ranked(NormalGuide.articles, limit: 10) { a in
+            ([a.question.en, a.question.ar, a.topic.title.en, a.topic.title.ar],
+             [a.answer.en, a.answer.ar] + a.helps.flatMap { [$0.en, $0.ar] } + a.callIf.flatMap { [$0.en, $0.ar] })
+        }
+        results.play = ranked(Activities.all, limit: 6) { p in
+            ([p.title.en, p.title.ar], [p.how.en, p.how.ar, p.why.en, p.why.ar])
+        }
+        return results
+    }
+
+    /// Everything from one month of the baby's life, plus what is typical then.
+    private static func byMonth(_ month: Int, baby: Baby, into results: SearchResults) -> SearchResults {
+        var results = results
+        let birth = baby.birth
+        func monthOf(_ date: Date?) -> Int? { date.map { BabyAge(birthDate: birth, now: $0).months } }
+        results.moments = baby.momentList.filter { monthOf($0.date) == month }
+        results.firsts = FirstsReelData.items(for: baby).filter { $0.first != nil && monthOf($0.first?.date) == month }
+        let checkpoint = Milestones.checkpoints.first { $0 >= max(month, 2) } ?? Milestones.checkpoints.last!
+        results.milestones = Milestones.items(at: checkpoint)
+        results.articles = Array(NormalGuide.articles.filter { $0.ages.contains(Double(month) + 0.5) }.prefix(8))
+        results.play = Activities.all.filter { $0.months == checkpoint }
+        return results
+    }
+
+    // MARK: Signs that can't wait
+
+    private static let urgent: [(words: [String], sign: Int)] = [
+        (["صعوبه تنفس", "صعوبه في التنفس", "ضيق تنفس", "ضيق نفس", "مش قادر يتنفس", "ما بيتنفس", "لا يتنفس", "ما يتنفس", "يختنق", "اختناق", "شرقان",
+          "struggling to breathe", "cant breathe", "can't breathe", "not breathing", "trouble breathing", "difficulty breathing", "choking", "stopped breathing"], 0),
+        (["ازرق", "ازرقاق", "زرقه", "شفايفه زرق", "رمادي", "blue lips", "turning blue", "blue face", "grey lips", "gray lips"], 1),
+        (["لا يستجيب", "ما بيستجيب", "ما يستجيب", "رخو", "رخاوه", "مرخي", "صعب يصحى", "ما بيصحى", "unresponsive", "floppy", "limp", "wont wake", "won't wake", "hard to wake"], 2),
+        (["تشنج", "تشنجات", "نوبه", "ارتعاش", "seizure", "seizures", "convulsion", "fitting"], 3),
+        (["طفح لا يختفي", "بقع لا تختفي", "rash that does not fade", "non blanching", "doesn't fade", "does not fade"], 5),
+        (["قيء اخضر", "استفراغ اخضر", "دم في القيء", "دم في البراز", "براز فيه دم", "قيء فيه دم", "green vomit", "blood in vomit", "blood in poop", "bloody stool", "blood in stool"], 6),
+        (["جفاف", "ما في حفاض مبلل", "لا يبلل", "dehydration", "dehydrated", "no wet diaper"], 7),
+        (["بطاريه", "ابتلع", "بلع", "مغناطيس", "تسمم", "سم", "swallowed", "button battery", "battery", "magnet", "poison", "poisoning"], 8),
+    ]
+
+    /// The emergency sign a query points to, if any. A fever in a baby under 3 months always counts.
+    static func danger(in query: String, baby: Baby) -> LText? {
+        let q = SearchText.fold(query)
+        let signs = NormalGuide.emergencySigns
+        let words = Set(SearchText.fold(query).components(separatedBy: CharacterSet.alphanumerics.inverted))
+        /// Short words count only as whole words ("سم" is not the "سم" inside "ابتسامه").
+        func found(_ phrase: String) -> Bool {
+            let f = SearchText.fold(phrase)
+            return f.contains(" ") || f.count > 3 ? q.contains(f) : words.contains(f)
+        }
+        for entry in urgent where entry.words.contains(where: found) {
+            if entry.sign < signs.count { return signs[entry.sign] }
+        }
+        let feverWords = SearchText.synonyms[0]
+        let tokens = SearchText.tokens(query)
+        let mentionsFever = tokens.contains { t in feverWords.contains { $0 == t || (t.count > 3 && $0.hasPrefix(t)) || (t.count > 3 && t.hasPrefix($0)) } }
+        if mentionsFever && baby.age.days < 91 && signs.count > 4 { return signs[4] }
+        return nil
+    }
+
+    // MARK: Before typing
+
+    /// Quick searches that fit this baby's age right now.
+    static func suggestions(for baby: Baby) -> [String] {
+        let m = baby.age.months
+        var out: [String]
+        switch m {
+        case ..<3: out = [tr("Sleep", "النوم"), tr("Feeding", "الرضاعة"), tr("Colic", "المغص"), tr("Fever", "الحرارة"), tr("Poop", "البراز")]
+        case 3..<6: out = [tr("Teething", "التسنين"), tr("Rolling", "يتقلب"), tr("Smile", "ابتسامة"), tr("Sleep", "النوم"), tr("Laugh", "ضحك")]
+        case 6..<12: out = [tr("Teething", "التسنين"), tr("Solids", "الأكل"), tr("Crawling", "يحبي"), tr("Sitting", "يجلس"), tr("Sleep", "النوم")]
+        default: out = [tr("Walking", "المشي"), tr("Words", "الكلام"), tr("Sleep", "النوم"), tr("Food", "الأكل"), tr("Play", "لعب")]
+        }
+        out.insert(tr("\(max(m, 1)) months", "شهر \(max(m, 1))"), at: 2)
+        return out
+    }
+}
+
+// MARK: - Recent searches
+
+enum RecentSearches {
+    private static let key = "search.recent"
+
+    static var all: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+
+    static func add(_ query: String) {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count > 1 else { return }
+        var list = all.filter { SearchText.fold($0) != SearchText.fold(q) }
+        list.insert(q, at: 0)
+        UserDefaults.standard.set(Array(list.prefix(6)), forKey: key)
+    }
+
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+}
+
+// MARK: - Spotlight
+
+/// Puts the baby's moments and firsts, and the guide's questions, into iPhone search (on device only),
+/// so "first steps" typed on the Home Screen opens that page in BabyMeter.
+enum SpotlightIndex {
+    private struct Entry: Sendable {
+        let id: String
+        let domain: String
+        let title: String
+        let detail: String
+        let keywords: [String]
+        let photo: Data?
+        let date: Date?
+    }
+
+    @MainActor
+    static func update(babies: [Baby]) {
+        guard CSSearchableIndex.isIndexingAvailable(), !ScreenshotMode.isActive else { return }
+        var entries: [Entry] = []
+        for baby in babies {
+            let key = baby.uuid?.uuidString ?? baby.cacheKey
+            let name = baby.displayName
+            for m in baby.momentList {
+                guard let uuid = m.uuid?.uuidString else { continue }
+                let age = m.date.map { BabyAge.text(birthDate: baby.birth, at: $0) } ?? ""
+                let note = (m.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                entries.append(Entry(id: "moment|\(key)|\(uuid)", domain: "moments",
+                                     title: note.isEmpty ? tr("A moment with \(name)", "لحظة مع \(name)") : note,
+                                     detail: [name, age].filter { !$0.isEmpty }.joined(separator: " · "),
+                                     keywords: [name, tr("moment", "لحظة")], photo: m.photo, date: m.date))
+            }
+            for item in FirstsReelData.items(for: baby) {
+                guard let first = item.first else { continue }
+                let age = first.date.map { BabyAge.text(birthDate: baby.birth, at: $0) } ?? ""
+                entries.append(Entry(id: "first|\(key)|\(item.id)", domain: "firsts",
+                                     title: "\(first.title) · \(name)",
+                                     detail: [first.note ?? "", age].filter { !$0.isEmpty }.joined(separator: " · "),
+                                     keywords: [name, tr("first", "أول مرة"), item.kind.title.en, item.kind.title.ar],
+                                     photo: first.photo, date: first.date))
+            }
+        }
+        for a in NormalGuide.articles {
+            entries.append(Entry(id: "guide||\(a.id)", domain: "guide", title: a.question.text, detail: a.answer.text,
+                                 keywords: [a.topic.title.en, a.topic.title.ar, "BabyMeter"], photo: nil, date: nil))
+        }
+        Task.detached(priority: .background) {
+            let items = entries.map { e -> CSSearchableItem in
+                let attributes = CSSearchableItemAttributeSet(contentType: .content)
+                attributes.title = e.title
+                attributes.contentDescription = e.detail
+                attributes.keywords = e.keywords
+                attributes.contentCreationDate = e.date
+                if let photo = e.photo { attributes.thumbnailData = thumbnail(photo) }
+                return CSSearchableItem(uniqueIdentifier: e.id, domainIdentifier: e.domain, attributeSet: attributes)
+            }
+            let index = CSSearchableIndex.default()
+            try? await index.deleteAllSearchableItems()
+            try? await index.indexSearchableItems(items)
+        }
+    }
+
+    static func clear() {
+        CSSearchableIndex.default().deleteAllSearchableItems(completionHandler: nil)
+    }
+
+    nonisolated private static func thumbnail(_ data: Data) -> Data? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, options) else { return nil }
+        let thumbOptions = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceCreateThumbnailWithTransform: true,
+                            kCGImageSourceThumbnailMaxPixelSize: 240] as CFDictionary
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions) else { return nil }
+        return UIImage(cgImage: cg).jpegData(compressionQuality: 0.7)
+    }
+
+    /// "moment|<baby>|<uuid>" → the baby's key and what to open.
+    @MainActor
+    static func target(for identifier: String, babies: [Baby]) -> (baby: Baby?, target: SearchTarget)? {
+        let parts = identifier.components(separatedBy: "|")
+        guard parts.count == 3 else { return nil }
+        let baby = babies.first { ($0.uuid?.uuidString ?? $0.cacheKey) == parts[1] }
+        switch parts[0] {
+        case "moment":
+            guard let baby, let m = baby.momentList.first(where: { $0.uuid?.uuidString == parts[2] }) else { return nil }
+            return (baby, .moment(m.objectID))
+        case "first": return baby.map { ($0, .first(parts[2])) }
+        case "guide": return (nil, .article(parts[2]))
+        default: return nil
+        }
+    }
+}

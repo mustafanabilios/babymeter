@@ -111,6 +111,8 @@ final class AppState {
 
     // Navigation
     var selectedTab: MainTab = .today
+    /// A Spotlight result the parent tapped, waiting to be opened.
+    var spotlightOpen: String?
     /// Set when this parent just accepted a family invite (shows a welcome note).
     var justJoinedFamily = false
     var paywallReason: PaywallReason?

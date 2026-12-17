@@ -2,6 +2,8 @@ import SwiftUI
 import Combine
 import CoreData
 import CloudKit
+import CoreSpotlight
+import TipKit
 import RevenueCat
 import UserNotifications
 
@@ -18,6 +20,7 @@ struct BabyMeterApp: App {
 
     init() {
         StoryAppearance.apply()
+        if !ScreenshotMode.isActive { try? Tips.configure([.displayFrequency(.immediate)]) }
         Purchases.logLevel = .warn
         Purchases.configure(withAPIKey: AppConfig.revenueCatKey)
         // Parents coming from version 1 keep their baby and skip onboarding.
@@ -51,6 +54,12 @@ struct BabyMeterApp: App {
                 case "guide": state.selectedTab = .guide
                 case "memories": state.selectedTab = .memories
                 default: state.selectedTab = .today
+                }
+            }
+            // A moment, first or guide answer tapped in iPhone search.
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
+                    state.spotlightOpen = id
                 }
             }
         }
@@ -192,6 +201,7 @@ struct RootView: View {
         await store.refresh()
         WidgetBridge.update(baby: activeBaby, isPremium: store.isPremium)
         await Reminders.reschedule(for: activeBaby, enabled: state.remindersOn)
+        SpotlightIndex.update(babies: Array(babies))
     }
 }
 
@@ -202,6 +212,9 @@ struct MainTabs: View {
     let babies: [Baby]
     @Environment(AppState.self) private var state
     @State private var visited: Set<MainTab> = [.today]
+    @State private var showSearch = false
+    @State private var spotlightTarget: SearchTarget?
+    @Namespace private var searchZoom
 
     var body: some View {
         @Bindable var state = state
@@ -226,9 +239,34 @@ struct MainTabs: View {
                     }
                 }
             }
-            FluidTabBar(selection: $state.selectedTab)
-                .padding(.horizontal, 22)
-                .padding(.bottom, 6)
+            HStack(spacing: 10) {
+                FluidTabBar(selection: $state.selectedTab)
+                SearchOrb { Haptics.select(); showSearch = true }
+                    .matchedTransitionSource(id: "search", in: searchZoom)
+                    .popoverTip(SearchTip(), arrowEdge: .bottom)
+            }
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 6)
+        }
+        .fullScreenCover(isPresented: $showSearch) {
+            SearchView(baby: baby)
+                .navigationTransition(.zoom(sourceID: "search", in: searchZoom))
+        }
+        .searchDestinations($spotlightTarget, baby: baby)
+        .task(id: baby.momentList.count) { SearchTip.savedMoments = baby.momentList.count }
+        .onChange(of: state.spotlightOpen, initial: true) { _, id in
+            guard let id else { return }
+            state.spotlightOpen = nil
+            guard let found = SpotlightIndex.target(for: id, babies: babies) else { return }
+            if let other = found.baby, other != baby {
+                state.selectedBabyURI = other.objectID.uriRepresentation().absoluteString
+            }
+            showSearch = false
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                spotlightTarget = found.target
+            }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: state.selectedTab) { _, tab in visited.insert(tab) }

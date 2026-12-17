@@ -114,6 +114,7 @@ struct SettingsView: View {
     /// Deletes the account (the local Sign in with Apple link and name) and every baby with all their data.
     private func deleteAccount() {
         for b in babies { persistence.delete(b) }
+        SpotlightIndex.clear()
         state.appleUserID = nil
         state.parentName = ""
         state.selectedBabyURI = ""
