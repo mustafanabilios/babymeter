@@ -1,5 +1,11 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// False for a tab page that is kept alive behind the one being shown, so its
+    /// looping animations can rest.
+    @Entry var pageIsActive: Bool = true
+}
+
 /// A small looping illustration for each kind of play activity.
 /// Drawn with SF Symbols and shapes, so it stays sharp at any size and follows the app palette.
 /// With Reduce Motion on, it shows a still frame.
@@ -10,9 +16,14 @@ struct ActivityArt: View {
     var soft: Color = Palette.sageSoft
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pageIsActive) private var pageIsActive
+    @State private var onScreen = false
+
+    /// Only animates while it can be seen: not on a tab in the background, not scrolled away.
+    private var still: Bool { reduceMotion || !pageIsActive || !onScreen }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { context in
             let t = reduceMotion ? 0.8 : context.date.timeIntervalSinceReferenceDate
             ZStack {
                 RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
@@ -23,6 +34,8 @@ struct ActivityArt: View {
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
         .accessibilityHidden(true)
     }
 

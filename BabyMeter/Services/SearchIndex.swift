@@ -1,5 +1,6 @@
 import CoreData
 import CoreSpotlight
+import CryptoKit
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -152,47 +153,61 @@ enum SearchEngine {
         let expanded = tokens.map(SearchText.expand)
 
         /// Every query word must be found (or a word meaning the same). Title hits rank above body hits.
-        func score(title: [String], body: [String]) -> Int? {
-            let t = SearchText.fold(title.joined(separator: " "))
-            let b = SearchText.fold(body.joined(separator: " "))
+        func score(_ hay: Hay) -> Int? {
             var total = 0
             for options in expanded {
-                if options.contains(where: { t.contains($0) }) { total += 3 }
-                else if options.contains(where: { b.contains($0) }) { total += 1 }
+                if options.contains(where: { hay.title.contains($0) }) { total += 3 }
+                else if options.contains(where: { hay.body.contains($0) }) { total += 1 }
                 else { return nil }
             }
             return total
         }
 
-        func ranked<T>(_ items: [T], limit: Int, _ fields: (T) -> (title: [String], body: [String])) -> [T] {
-            items.enumerated()
-                .compactMap { pair -> (Int, Int, T)? in
-                    let f = fields(pair.element)
-                    return score(title: f.title, body: f.body).map { ($0, pair.offset, pair.element) }
-                }
+        func ranked<T>(_ items: [T], _ hays: [Hay], limit: Int) -> [T] {
+            zip(items, hays).enumerated()
+                .compactMap { entry -> (Int, Int, T)? in score(entry.element.1).map { ($0, entry.offset, entry.element.0) } }
                 .sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }
                 .prefix(limit)
                 .map { $0.2 }
         }
 
+        // The baby's own entries are few and change; the catalogues are folded once.
         let birth = baby.birth
-        results.moments = ranked(baby.momentList, limit: 24) { m in
-            ([m.note ?? ""], [m.date.map { BabyAge.text(birthDate: birth, at: $0) } ?? ""])
-        }
-        results.firsts = ranked(FirstsReelData.items(for: baby), limit: 12) { item in
-            ([item.first?.title ?? "", item.kind.title.en, item.kind.title.ar], [item.first?.note ?? ""])
-        }
-        results.milestones = ranked(Milestones.all, limit: 8) { m in
-            ([m.text.en, m.text.ar], [m.area.title.en, m.area.title.ar])
-        }
-        results.articles = ranked(NormalGuide.articles, limit: 10) { a in
-            ([a.question.en, a.question.ar, a.topic.title.en, a.topic.title.ar],
-             [a.answer.en, a.answer.ar] + a.helps.flatMap { [$0.en, $0.ar] } + a.callIf.flatMap { [$0.en, $0.ar] })
-        }
-        results.play = ranked(Activities.all, limit: 6) { p in
-            ([p.title.en, p.title.ar], [p.how.en, p.how.ar, p.why.en, p.why.ar])
-        }
+        let moments = baby.momentList
+        results.moments = ranked(moments, moments.map { m in
+            Hay(title: [m.note ?? ""], body: [m.date.map { BabyAge.text(birthDate: birth, at: $0) } ?? ""])
+        }, limit: 24)
+        let reel = FirstsReelData.items(for: baby)
+        results.firsts = ranked(reel, reel.map { item in
+            Hay(title: [item.first?.title ?? "", item.kind.title.en, item.kind.title.ar], body: [item.first?.note ?? ""])
+        }, limit: 12)
+        results.milestones = ranked(Milestones.all, Catalog.milestones, limit: 8)
+        results.articles = ranked(NormalGuide.articles, Catalog.articles, limit: 10)
+        results.play = ranked(Activities.all, Catalog.play, limit: 6)
         return results
+    }
+
+    /// Searchable text, already folded.
+    struct Hay {
+        let title: String
+        let body: String
+        init(title: [String], body: [String]) {
+            self.title = SearchText.fold(title.joined(separator: " "))
+            self.body = SearchText.fold(body.joined(separator: " "))
+        }
+    }
+
+    private enum Catalog {
+        static let milestones = Milestones.all.map { m in
+            Hay(title: [m.text.en, m.text.ar], body: [m.area.title.en, m.area.title.ar])
+        }
+        static let articles = NormalGuide.articles.map { a in
+            Hay(title: [a.question.en, a.question.ar, a.topic.title.en, a.topic.title.ar],
+                body: [a.answer.en, a.answer.ar] + a.helps.flatMap { [$0.en, $0.ar] } + a.callIf.flatMap { [$0.en, $0.ar] })
+        }
+        static let play = Activities.all.map { p in
+            Hay(title: [p.title.en, p.title.ar], body: [p.how.en, p.how.ar, p.why.en, p.why.ar])
+        }
     }
 
     /// Everything from one month of the baby's life, plus what is typical then.
@@ -293,9 +308,23 @@ enum SpotlightIndex {
         let date: Date?
     }
 
+    private static let signatureKey = "spotlight.signature"
+    @MainActor private static var pending: Task<Void, Never>?
+
+    /// Re-indexes a few seconds after the app settles, and only if something changed.
     @MainActor
     static func update(babies: [Baby]) {
         guard CSSearchableIndex.isIndexingAvailable(), !ScreenshotMode.isActive else { return }
+        pending?.cancel()
+        pending = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            reindex(babies: babies)
+        }
+    }
+
+    @MainActor
+    private static func reindex(babies: [Baby]) {
         var entries: [Entry] = []
         for baby in babies {
             let key = baby.uuid?.uuidString ?? baby.cacheKey
@@ -323,6 +352,17 @@ enum SpotlightIndex {
             entries.append(Entry(id: "guide||\(a.id)", domain: "guide", title: a.question.text, detail: a.answer.text,
                                  keywords: [a.topic.title.en, a.topic.title.ar, "BabyMeter"], photo: nil, date: nil))
         }
+        // Same moments, firsts, notes and language as last time: nothing to do.
+        // (Swift's Hasher is seeded per launch, so a stable digest is used instead.)
+        var digest = SHA256()
+        digest.update(data: Data((L10n.isArabic ? "ar" : "en").utf8))
+        for e in entries {
+            digest.update(data: Data("\(e.id)|\(e.title)|\(e.detail)|\(e.photo?.count ?? 0)\n".utf8))
+        }
+        let signature = digest.finalize().map { String(format: "%02x", $0) }.joined()
+        guard UserDefaults.standard.string(forKey: signatureKey) != signature else { return }
+        UserDefaults.standard.set(signature, forKey: signatureKey)
+
         Task.detached(priority: .background) {
             let items = entries.map { e -> CSSearchableItem in
                 let attributes = CSSearchableItemAttributeSet(contentType: .content)
@@ -340,6 +380,7 @@ enum SpotlightIndex {
     }
 
     static func clear() {
+        UserDefaults.standard.removeObject(forKey: signatureKey)
         CSSearchableIndex.default().deleteAllSearchableItems(completionHandler: nil)
     }
 

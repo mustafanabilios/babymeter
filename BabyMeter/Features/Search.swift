@@ -19,18 +19,19 @@ struct SearchView: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if trimmed.isEmpty { idle } else { found }
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if trimmed.isEmpty { idle } else { found }
+                }
+                .padding(.horizontal, Metrics.pad)
+                .padding(.top, 8)
+                .padding(.bottom, 40)
+                .readableWidth()
             }
-            .padding(.horizontal, Metrics.pad)
-            .padding(.top, 8)
-            .padding(.bottom, 40)
-            .readableWidth()
-            .animation(.snappy(duration: 0.25), value: results.isEmpty)
+            .scrollDismissesKeyboard(.immediately)
         }
-        .scrollDismissesKeyboard(.immediately)
-        .safeAreaInset(edge: .top, spacing: 0) { header }
         .screenBackground()
         .task(id: query) {
             try? await Task.sleep(for: .milliseconds(110))
@@ -81,7 +82,6 @@ struct SearchView: View {
         .padding(.top, 14)
         .padding(.bottom, 10)
         .readableWidth()
-        .background(PaperBackground().ignoresSafeArea())
     }
 
     // MARK: Before typing

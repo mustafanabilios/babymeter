@@ -51,7 +51,6 @@ struct RevealModifier: ViewModifier {
         content
             .opacity(shown ? 1 : 0)
             .offset(y: shown || reduceMotion ? 0 : 22)
-            .blur(radius: shown || reduceMotion ? 0 : 8)
             .scaleEffect(shown || reduceMotion ? 1 : 0.97, anchor: .top)
             .onAppear {
                 guard !shown else { return }
@@ -69,7 +68,6 @@ extension View {
             content
                 .scaleEffect(phase.isIdentity ? 1 : 0.95)
                 .opacity(phase.isIdentity ? 1 : 0.55)
-                .blur(radius: phase.isIdentity ? 0 : 1.2)
         }
     }
 }

@@ -194,6 +194,7 @@ private struct GooeyTailLayer: View, Animatable {
                     }
                 }
                 .blur(radius: 0.5)
+                .drawingGroup()   // the metaball is rendered on the GPU, off the main thread's drawing
             }
             .shadow(color: Palette.clay.opacity(0.35), radius: 10, y: 4)
             .allowsHitTesting(false)

@@ -77,21 +77,86 @@ struct SeededGenerator: RandomNumberGenerator {
 
 /// The page every screen sits on: warm paper (night-blue at night) with a few washes
 /// bleeding in from the edges, like the margin of an illustrated book.
+///
+/// The washes are blurred shapes, which are costly to draw, and every screen sits on this page.
+/// So the page is painted once per size and colour scheme into an image and reused: scrolling,
+/// typing and transitions never repaint it.
 struct PaperBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var displayScale
+    @State private var painted = 0
+
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width
-            ZStack {
+            let size = geo.size
+            let _ = painted
+            switch PaperCache.state(size: size, scheme: scheme) {
+            case .ready(let image):
+                Image(uiImage: image)
+                    .resizable()
+                    .frame(width: size.width, height: size.height)
+            case .failed:
+                PaperWashes(size: size)
+            case .missing:
                 Palette.linen
-                WatercolorWash(blobs: [
-                    .init(color: Palette.washPeach, x: 0.92, y: 0.04, width: w * 0.95, height: w * 0.72, seed: 11, opacity: 0.62),
-                    .init(color: Palette.washSky, x: 0.02, y: 0.42, width: w * 0.85, height: w * 0.7, seed: 23, opacity: 0.42),
-                    .init(color: Palette.washHoney, x: 0.95, y: 0.78, width: w * 0.7, height: w * 0.55, seed: 37, opacity: 0.34),
-                    .init(color: Palette.washLilac, x: 0.1, y: 0.98, width: w * 0.8, height: w * 0.6, seed: 41, opacity: 0.36),
-                ])
+                    .task(id: PaperCache.key(size: size, scheme: scheme)) {
+                        PaperCache.render(size: size, scheme: scheme, scale: min(displayScale, 2))
+                        painted += 1
+                    }
             }
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The paper's washes, drawn live. Only rendered into `PaperCache`.
+private struct PaperWashes: View {
+    let size: CGSize
+
+    var body: some View {
+        let w = size.width
+        ZStack {
+            Palette.linen
+            WatercolorWash(blobs: [
+                .init(color: Palette.washPeach, x: 0.92, y: 0.04, width: w * 0.95, height: w * 0.72, seed: 11, opacity: 0.62),
+                .init(color: Palette.washSky, x: 0.02, y: 0.42, width: w * 0.85, height: w * 0.7, seed: 23, opacity: 0.42),
+                .init(color: Palette.washHoney, x: 0.95, y: 0.78, width: w * 0.7, height: w * 0.55, seed: 37, opacity: 0.34),
+                .init(color: Palette.washLilac, x: 0.1, y: 0.98, width: w * 0.8, height: w * 0.6, seed: 41, opacity: 0.36),
+            ])
+        }
+        .frame(width: size.width, height: size.height)
+    }
+}
+
+@MainActor
+enum PaperCache {
+    enum State { case ready(UIImage), failed, missing }
+
+    private static var images: [String: UIImage] = [:]
+    private static var failed: Set<String> = []
+
+    static func key(size: CGSize, scheme: ColorScheme) -> String {
+        "\(Int(size.width.rounded()))x\(Int(size.height.rounded()))-\(scheme == .dark ? "dark" : "light")"
+    }
+
+    static func state(size: CGSize, scheme: ColorScheme) -> State {
+        let key = key(size: size, scheme: scheme)
+        if let image = images[key] { return .ready(image) }
+        return failed.contains(key) ? .failed : .missing
+    }
+
+    static func render(size: CGSize, scheme: ColorScheme, scale: CGFloat) {
+        guard size.width > 1, size.height > 1 else { return }
+        let key = key(size: size, scheme: scheme)
+        guard images[key] == nil, !failed.contains(key) else { return }
+        let renderer = ImageRenderer(content: PaperWashes(size: size).environment(\.colorScheme, scheme))
+        renderer.scale = scale
+        renderer.isOpaque = true
+        guard let image = renderer.uiImage else { failed.insert(key); return }
+        if images.count >= 8 { images.removeAll() }
+        images[key] = image
     }
 }
 

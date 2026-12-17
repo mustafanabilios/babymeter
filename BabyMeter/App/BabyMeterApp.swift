@@ -229,10 +229,10 @@ struct MainTabs: View {
                     if visited.contains(tab) || tab == state.selectedTab {
                         let active = tab == state.selectedTab
                         page(tab)
+                            .environment(\.pageIsActive, active)
                             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 78) }
                             .opacity(active ? 1 : 0)
                             .scaleEffect(active ? 1 : 0.97)
-                            .blur(radius: active ? 0 : 6)
                             .allowsHitTesting(active)
                             .accessibilityHidden(!active)
                             .zIndex(active ? 1 : 0)
@@ -254,7 +254,7 @@ struct MainTabs: View {
                 .navigationTransition(.zoom(sourceID: "search", in: searchZoom))
         }
         .searchDestinations($spotlightTarget, baby: baby)
-        .task(id: baby.momentList.count) { SearchTip.savedMoments = baby.momentList.count }
+        .task(id: baby.moments?.count ?? 0) { SearchTip.savedMoments = baby.moments?.count ?? 0 }
         .onChange(of: state.spotlightOpen, initial: true) { _, id in
             guard let id else { return }
             state.spotlightOpen = nil
