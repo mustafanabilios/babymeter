@@ -113,6 +113,8 @@ final class AppState {
     var selectedTab: MainTab = .today
     /// A Spotlight result the parent tapped, waiting to be opened.
     var spotlightOpen: String?
+    /// Set by the babymeter://poster link (the App Store event): open the poster maker.
+    var openPoster = false
     /// Set when this parent just accepted a family invite (shows a welcome note).
     var justJoinedFamily = false
     var paywallReason: PaywallReason?

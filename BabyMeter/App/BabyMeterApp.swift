@@ -53,6 +53,9 @@ struct BabyMeterApp: App {
                 case "grow": state.selectedTab = .grow
                 case "guide": state.selectedTab = .guide
                 case "memories": state.selectedTab = .memories
+                case "poster":
+                    state.selectedTab = .memories
+                    state.openPoster = true
                 default: state.selectedTab = .today
                 }
             }

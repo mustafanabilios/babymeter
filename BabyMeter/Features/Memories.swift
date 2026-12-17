@@ -138,6 +138,14 @@ struct MemoriesView: View {
                 MonthCardSheet(baby: baby, month: id.month)
             }
             .sheet(isPresented: $showPoster) { PosterSheet(baby: baby) }
+            .onChange(of: state.openPoster, initial: true) { _, open in
+                guard open else { return }
+                state.openPoster = false
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))   // let the tab settle first
+                    showPoster = true
+                }
+            }
             .fullScreenCover(item: $openFirst) { open in
                 FirstPageView(baby: baby, itemID: open.id)
                     .navigationTransition(.zoom(sourceID: open.id, in: zoom))
