@@ -10,7 +10,7 @@ permissions:
 jobs:
   shots:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +76,17 @@ jobs:
               shoot $dev "$lang-play" 8 -BMDemo today -BMDemoScreen play $L
               shoot $dev "$lang-teething" 8 -BMDemo grow -BMDemoScreen teething $L
               shoot $dev "$lang-paywall" 8 -BMPaywall A $L
+              if [ $lang = en ]; then Q1="smile"; Q2="trouble breathing"; else Q1="ابتسامة"; Q2="صعوبة تنفس"; fi
+              shoot $dev "$lang-search" 8 -BMDemo today -BMDemoScreen search -BMSearch "$Q1" $L
+              shoot $dev "$lang-search-safety" 8 -BMDemo today -BMDemoScreen search -BMSearch "$Q2" $L
+              shoot $dev "$lang-search-idle" 8 -BMDemo today -BMDemoScreen search $L
+              # the same app at night (dark appearance)
+              xcrun simctl ui "$UDID" appearance dark
+              for tab in today memories guide; do shoot $dev "$lang-night-$tab" 8 -BMDemo $tab $L; done
+              shoot $dev "$lang-night-search" 8 -BMDemo today -BMDemoScreen search -BMSearch "$Q1" $L
+              shoot $dev "$lang-night-poster" 9 -BMDemo memories -BMDemoScreen poster $L
+              shoot $dev "$lang-night-teething" 8 -BMDemo grow -BMDemoScreen teething $L
+              xcrun simctl ui "$UDID" appearance light
             done
             xcrun simctl shutdown "$UDID"
           done
