@@ -164,13 +164,13 @@ struct SplashView: View {
 
 // MARK: - Shapes (drawn in the icon's 1024-point space, scaled to the frame)
 
-private func unit(_ x: CGFloat, _ y: CGFloat, in rect: CGRect) -> CGPoint {
+func unit(_ x: CGFloat, _ y: CGFloat, in rect: CGRect) -> CGPoint {
     CGPoint(x: rect.minX + x / 1024 * rect.width, y: rect.minY + y / 1024 * rect.height)
 }
 
 /// The meter ring: from the upper left, around the bottom, up to the upper right (290°),
 /// leaving an even gap at the top. Same geometry as the vector app icon.
-private struct MeterArc: Shape {
+struct MeterArc: Shape {
     var progress: CGFloat
     var animatableData: CGFloat { get { progress } set { progress = newValue } }
 
@@ -194,7 +194,7 @@ private struct MeterArc: Shape {
 }
 
 /// The honey dot riding the tip of the ring (and its little highlight), landing at the upper right.
-private struct MeterDot: Shape {
+struct MeterDot: Shape {
     var progress: CGFloat
     var radius: CGFloat
     var nudge: CGFloat = 0
@@ -211,7 +211,7 @@ private struct MeterDot: Shape {
 
 /// The face: a disc, and (for `shade`) the whole disc under a lighter disc nudged up-left,
 /// which leaves a crisp crescent of shade on the lower right.
-private struct FaceShape: Shape {
+struct FaceShape: Shape {
     let shade: Bool
 
     func path(in rect: CGRect) -> Path {
@@ -225,7 +225,7 @@ private struct FaceShape: Shape {
 }
 
 /// One soft curl of hair rising from the crown and turning back on itself.
-private struct BabyCurl: Shape {
+struct BabyCurl: Shape {
     func path(in rect: CGRect) -> Path {
         let top: CGFloat = 534 - 176
         var p = Path()
@@ -237,9 +237,9 @@ private struct BabyCurl: Shape {
     }
 }
 
-private enum BabyFeature { case eyes, smile, cheeks }
+enum BabyFeature { case eyes, smile, cheeks }
 
-private struct FeatureShape: Shape {
+struct FeatureShape: Shape {
     let feature: BabyFeature
 
     func path(in rect: CGRect) -> Path {

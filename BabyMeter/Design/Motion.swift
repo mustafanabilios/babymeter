@@ -27,6 +27,10 @@ enum Haptics {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
+    static func warning() {
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+    }
+
     /// A little rhythm for big moments: success, then two soft taps.
     static func celebrate() {
         success()

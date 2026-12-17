@@ -12,7 +12,16 @@ struct MemoriesView: View {
 
     enum Pane: Hashable { case firsts, moments }
 
-    @State private var pane: Pane = .firsts
+    @State private var pane: Pane = .moments
+    // Pull to sync with the family
+    @State private var pull: CGFloat = 0
+    @State private var pullArmed = false
+    @State private var sync: SyncState = .idle
+    @ScaledMetric(relativeTo: .largeTitle) private var titleBand: CGFloat = 52
+    private static let pullThreshold: CGFloat = 84
+    private static let holdHeight: CGFloat = 92
+
+    enum SyncState: Equatable { case idle, syncing, finished(FamilyRefresh.Outcome) }
     @State private var editingFirst: FirstKind?
     @State private var newMoment = false
     @State private var momentSelection: NSManagedObjectID?
@@ -38,8 +47,8 @@ struct MemoriesView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    FluidSegmented(options: [(value: Pane.firsts, title: tr("Firsts", "الأوائل")),
-                                             (value: Pane.moments, title: tr("Moments", "اللحظات"))],
+                    FluidSegmented(options: [(value: Pane.moments, title: tr("Moments", "اللحظات")),
+                                             (value: Pane.firsts, title: tr("Firsts", "الأوائل"))],
                                    selection: $pane)
                         .padding(.horizontal, Metrics.pad)
                         .readableWidth()
@@ -61,7 +70,26 @@ struct MemoriesView: View {
                         .transition(.opacity.combined(with: .offset(y: 18)))
                     }
                 }
+                .padding(.top, sync == .idle ? 0 : Self.holdHeight)
+                .overlay(alignment: .top) { syncHeader }
             }
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                max(0, -(geo.contentOffset.y + geo.contentInsets.top)).rounded()
+            } action: { _, new in
+                pull = new
+                let armed = new >= Self.pullThreshold
+                if armed != pullArmed, sync == .idle {
+                    pullArmed = armed
+                    if armed { Haptics.tap(.soft) }
+                }
+            }
+            .onScrollPhaseChange { old, new in
+                if old == .interacting, new != .interacting, pullArmed, sync == .idle {
+                    pullArmed = false
+                    Task { await syncNow() }
+                }
+            }
+            .accessibilityAction(named: tr("Sync with family", "زامن مع العائلة")) { Task { await syncNow() } }
             .onScrollGeometryChange(for: ReelMetrics.self) { geo in
                 ReelMetrics(width: geo.containerSize.width.rounded(),
                             height: geo.containerSize.height.rounded(),
@@ -115,6 +143,72 @@ struct MemoriesView: View {
                     .navigationTransition(.zoom(sourceID: open.id, in: zoom))
             }
         }
+    }
+
+    // MARK: Pull to sync
+
+    @ViewBuilder
+    private var syncHeader: some View {
+        switch sync {
+        case .idle:
+            // Rides in the gap the pull opens above the large title, filling as the finger travels.
+            if pull > 6 {
+                SyncMark(phase: .pulling(pull / Self.pullThreshold), size: 40)
+                    .scaleEffect(0.7 + 0.3 * min(pull / Self.pullThreshold, 1))
+                    .opacity(Double(min(pull / 30, 1)))
+                    .offset(y: -(titleBand + pull / 2) - 25)
+                    .allowsHitTesting(false)
+            }
+        case .syncing, .finished:
+            VStack(spacing: 6) {
+                SyncMark(phase: markPhase, size: 48)
+                Text(syncCaption)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Palette.inkSoft)
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+            }
+            .frame(height: Self.holdHeight)
+            .padding(.horizontal, Metrics.pad)
+            .transition(.opacity.combined(with: .scale(scale: 0.8)))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var markPhase: SyncMark.Phase {
+        switch sync {
+        case .idle, .syncing: return .syncing
+        case .finished(.failed): return .failed
+        case .finished: return .done
+        }
+    }
+
+    private var syncCaption: String {
+        switch sync {
+        case .idle, .syncing: return tr("Syncing with your family…", "جارِ المزامنة مع العائلة…")
+        case .finished(.synced): return tr("All caught up", "تمت المزامنة")
+        case .finished(.nothingNew): return tr("Nothing new from iCloud yet", "لا جديد من iCloud بعد")
+        case .finished(.failed(let message)): return message
+        }
+    }
+
+    @MainActor
+    private func syncNow() async {
+        guard sync == .idle else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { sync = .syncing }
+        let started = Date()
+        let outcome = await FamilyRefresh.run()
+        // Let the ring fill and empty at least once, so the sync reads as something that happened.
+        let shown = Date().timeIntervalSince(started)
+        if shown < 1.5 { try? await Task.sleep(for: .seconds(1.5 - shown)) }
+        withAnimation(.easeInOut(duration: 0.25)) { sync = .finished(outcome) }
+        switch outcome {
+        case .synced: Haptics.success()
+        case .nothingNew: Haptics.tap(.soft)
+        case .failed: Haptics.warning()
+        }
+        try? await Task.sleep(for: .seconds(outcome == .synced ? 1.1 : 2.2))
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { sync = .idle }
     }
 
     // MARK: Month cards
