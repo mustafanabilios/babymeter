@@ -154,6 +154,7 @@ struct RootView: View {
                     case "family": SettingsView(baby: baby, babies: Array(babies))
                     case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
                     case "visit": DoctorVisitView(baby: baby)
+                    case "whatsnew": WhatsNewView()
                     default: MainTabs(baby: baby, babies: Array(babies))
                     }
                 } else { Palette.linen.ignoresSafeArea() }
@@ -222,6 +223,7 @@ struct MainTabs: View {
     @State private var visited: Set<MainTab> = [.today]
     @State private var showSearch = false
     @State private var spotlightTarget: SearchTarget?
+    @State private var showWhatsNew = false
     @Namespace private var searchZoom
 
     var body: some View {
@@ -283,6 +285,13 @@ struct MainTabs: View {
         }
         .sheet(isPresented: $state.showDoctorVisit) {
             DoctorVisitView(baby: baby)
+        }
+        .sheet(isPresented: $showWhatsNew) { WhatsNewView() }
+        .task {
+            // After an update: once, when the splash has gone.
+            guard ReleaseNotes.shouldShow(hasOnboarded: state.hasOnboarded) else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            showWhatsNew = true
         }
         .sheet(isPresented: $state.showBabySwitcher) {
             BabySwitcherSheet(current: baby, babies: babies)

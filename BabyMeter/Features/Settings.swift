@@ -426,6 +426,12 @@ struct SettingsView: View {
                 Label(tr("Share with a friend who's expecting", "شاركه مع صديقة تنتظر مولودًا"), systemImage: "gift")
             }
             NavigationLink {
+                WhatsNewView()
+                    .toolbar(.hidden, for: .navigationBar)
+            } label: {
+                Label(tr("What's new in \(ReleaseNotes.current.version)", "ما الجديد في \(ReleaseNotes.current.version)"), systemImage: "sparkles")
+            }
+            NavigationLink {
                 SourcesView()
             } label: {
                 Label(tr("Medical sources", "المصادر الطبية"), systemImage: "cross.case")
