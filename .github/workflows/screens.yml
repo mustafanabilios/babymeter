@@ -11,10 +11,12 @@ jobs:
   shots:
     runs-on: macos-15
     timeout-minutes: 90
+    env:
+      ONLY: visit
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: redesign-v2
+          ref: release/2.1.0
       - uses: actions/checkout@v4
         with:
           path: tools
@@ -70,6 +72,10 @@ jobs:
               xcrun simctl install "$UDID" "$APP"
               shoot $dev "warmup-$lang" 15 -BMDemo today $L
               sleep 6
+              shoot $dev "$lang-visit" 9 -BMDemo today -BMDemoScreen visit $L
+              shoot $dev "$lang-today" 8 -BMDemo today $L
+              if [ -n "$ONLY" ]; then xcrun simctl ui "$UDID" appearance dark; shoot $dev "$lang-night-visit" 9 -BMDemo today -BMDemoScreen visit $L; xcrun simctl ui "$UDID" appearance light; fi
+              if [ -z "$ONLY" ]; then
               for tab in today memories grow guide; do shoot $dev "$lang-$tab" 8 -BMDemo $tab $L; done
               shoot $dev "$lang-story" 8 -BMDemo memories -BMDemoScreen story $L
               shoot $dev "$lang-poster" 9 -BMDemo memories -BMDemoScreen poster $L
@@ -87,6 +93,7 @@ jobs:
               shoot $dev "$lang-night-poster" 9 -BMDemo memories -BMDemoScreen poster $L
               shoot $dev "$lang-night-teething" 8 -BMDemo grow -BMDemoScreen teething $L
               xcrun simctl ui "$UDID" appearance light
+              fi
             done
             xcrun simctl shutdown "$UDID"
           done
