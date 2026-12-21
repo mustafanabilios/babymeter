@@ -154,7 +154,20 @@ extension Baby {
         return map
     }
 
+    /// Feeds, diapers and sleep, newest first. Health notes share the same record type
+    /// (see `healthList`) and are kept out of the daily basics.
     var logList: [CareLog] {
+        let basics = Set(CareKind.allCases.map(\.rawValue))
+        return allLogs.filter { basics.contains($0.kind ?? "") }
+    }
+
+    /// Temperatures, medicines, symptoms and questions for the doctor, newest first.
+    var healthList: [CareLog] {
+        let health = Set(HealthKind.allCases.map(\.rawValue))
+        return allLogs.filter { health.contains($0.kind ?? "") }
+    }
+
+    private var allLogs: [CareLog] {
         ((logs as? Set<CareLog>).map(Array.init) ?? []).sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }
     }
 

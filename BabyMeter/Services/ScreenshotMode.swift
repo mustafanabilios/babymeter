@@ -84,6 +84,20 @@ enum ScreenshotMode {
             let g = persistence.make(GrowthEntry.self, for: baby)
             g.baby = baby; g.uuid = UUID(); g.date = day(i * 80); g.weightKg = w; g.lengthCm = l
         }
+        // A sick day and questions for the doctor visit screen.
+        let now = Date.now
+        func health(_ kind: HealthKind, _ hoursAgo: Double, _ detail: String?, _ temp: Double = 0, _ by: String, end: Date? = nil) {
+            let h = persistence.make(CareLog.self, for: baby)
+            h.baby = baby; h.uuid = UUID(); h.kind = kind.rawValue; h.start = now.addingTimeInterval(-hoursAgo * 3600)
+            h.amount = temp; h.detail = detail; h.createdBy = by; h.end = end
+        }
+        health(.temperature, 9, nil, 38.4, tr("Dad", "بابا"))
+        health(.medicine, 8.5, tr("Paracetamol\n4 ml", "باراسيتامول\n4 مل"), 0, tr("Dad", "بابا"))
+        health(.symptom, 8, "runnyNose,cough", 0, tr("Mom", "ماما"))
+        health(.temperature, 2.2, nil, 37.9, tr("Mom", "ماما"))
+        health(.question, 200, tr("Is it normal that he wakes up twice a night?", "هل طبيعي أن يصحو مرتين في الليل؟"), 0, tr("Mom", "ماما"))
+        health(.question, 120, tr("When can he start drinking cow's milk?", "متى يبدأ بشرب حليب البقر؟"), 0, tr("Dad", "بابا"))
+        health(.question, 30, tr("His runny nose keeps coming back. Should we worry?", "الرشح يرجع له كل فترة. هل نقلق؟"), 0, tr("Mom", "ماما"))
         persistence.save()
     }
 }

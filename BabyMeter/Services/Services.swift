@@ -58,6 +58,20 @@ enum Reminders {
             requests.append(request("month\(m)", content, at: date))
         }
 
+        // Check-ups: three days before each of the next two, a nudge to write down questions.
+        var visits = 0
+        for v in WellVisit.all where visits < 2 {
+            guard let visitDate = Calendar.current.date(byAdding: .day, value: v.day, to: birth),
+                  let date = Calendar.current.date(byAdding: .day, value: -3, to: visitDate), date > now else { continue }
+            visits += 1
+            let content = UNMutableNotificationContent()
+            content.title = tr("\(v.title.en) coming up", "\(v.title.ar) قريبًا")
+            content.body = tr("Anything you want to ask about \(name)? Add it to your questions for the doctor.",
+                              "عندك سؤال عن \(name)؟ أضفه إلى أسئلتك للطبيب.")
+            content.sound = .default
+            requests.append(request("visit-\(v.id)", content, at: date))
+        }
+
         for r in requests.prefix(40) { try? await center.add(r) }
     }
 

@@ -171,6 +171,10 @@ struct ArticleView: View {
 
                 list(title: tr("Call your doctor if", "اتصل بالطبيب إذا"), symbol: "phone", tint: Palette.alert, items: article.callIf)
 
+                if let baby = state.activeBaby {
+                    AskDoctorButton(baby: baby, question: article.question.text)
+                }
+
                 Text(tr("General information based on AAP, CDC and WHO guidance — not a diagnosis. If something feels wrong, trust your instincts and call.",
                         "معلومات عامة مبنية على إرشادات AAP وCDC ومنظمة الصحة العالمية — وليست تشخيصًا. إن شعرت أن هناك خطبًا ما، ثق بإحساسك واتصل."))
                     .font(.caption)

@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreData
 import Observation
 
 enum AppLanguage: String, CaseIterable, Identifiable {
@@ -120,6 +121,7 @@ final class AppState {
     var paywallReason: PaywallReason?
     var openArticleID: String?
     var showSettings = false
+    var showDoctorVisit = false
     var showBabySwitcher = false
 
     /// Bumps whenever the language changes so the whole UI re-renders.
@@ -160,6 +162,21 @@ final class AppState {
         return L10n.isArabic ? "\(base) يا \(name)" : "\(base), \(name)"
     }
 
+    /// The baby the app is showing, for screens that are not handed one (a guide answer, say).
+    @MainActor
+    var activeBaby: Baby? {
+        let ctx = Persistence.shared.viewContext
+        if let url = URL(string: selectedBabyURI),
+           let id = ctx.persistentStoreCoordinator?.managedObjectID(forURIRepresentation: url),
+           let baby = try? ctx.existingObject(with: id) as? Baby, !baby.isDeleted {
+            return baby
+        }
+        let request = NSFetchRequest<Baby>(entityName: "Baby")
+        request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
+        request.fetchLimit = 1
+        return try? ctx.fetch(request).first
+    }
+
     var displayAuthor: String {
         parentName.isEmpty ? role.title : parentName
     }
@@ -174,6 +191,6 @@ enum MainTab: String, Hashable {
 }
 
 enum PaywallReason: String, Identifiable {
-    case onboarding, milestones, guide, growth, memories, sharing, widget, cards, babies, settings, poster
+    case onboarding, milestones, guide, growth, memories, sharing, widget, cards, babies, settings, poster, visitReport
     var id: String { rawValue }
 }

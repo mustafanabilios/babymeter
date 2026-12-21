@@ -7,7 +7,7 @@ name: TestFlight
 on:
   workflow_dispatch:
   push:
-    branches: [redesign-v2]
+    branches: [redesign-v2, 'release/**']
     paths-ignore: ['README.md', 'website/**', 'cloudkit/**']
 
 concurrency:

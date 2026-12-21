@@ -56,6 +56,9 @@ struct BabyMeterApp: App {
                 case "poster":
                     state.selectedTab = .memories
                     state.openPoster = true
+                case "visit":
+                    state.selectedTab = .today
+                    state.showDoctorVisit = true
                 default: state.selectedTab = .today
                 }
             }
@@ -150,6 +153,7 @@ struct RootView: View {
                     case "play": PlayIdeasView(baby: baby)
                     case "family": SettingsView(baby: baby, babies: Array(babies))
                     case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
+                    case "visit": DoctorVisitView(baby: baby)
                     default: MainTabs(baby: baby, babies: Array(babies))
                     }
                 } else { Palette.linen.ignoresSafeArea() }
@@ -276,6 +280,9 @@ struct MainTabs: View {
         .onChange(of: state.selectedTab) { _, tab in visited.insert(tab) }
         .sheet(isPresented: $state.showSettings) {
             SettingsView(baby: baby, babies: babies)
+        }
+        .sheet(isPresented: $state.showDoctorVisit) {
+            DoctorVisitView(baby: baby)
         }
         .sheet(isPresented: $state.showBabySwitcher) {
             BabySwitcherSheet(current: baby, babies: babies)

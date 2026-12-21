@@ -1,0 +1,204 @@
+import SwiftUI
+
+/// A one-page report for the pediatrician, drawn in SwiftUI and saved as a PDF to share or print.
+@MainActor
+enum VisitReport {
+    static func pdf(for baby: Baby, author: String) -> URL? {
+        let page = VisitReportPage(baby: baby, author: author)
+            .frame(width: 595, height: 842)
+            .environment(\.layoutDirection, L10n.isArabic ? .rightToLeft : .leftToRight)
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: page)
+        let safeName = baby.displayName.components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(safeName.isEmpty ? "Baby" : safeName) visit report \(Date.now.formatted(.iso8601.year().month().day())).pdf")
+        var ok = false
+        renderer.render { size, draw in
+            var box = CGRect(origin: .zero, size: size)
+            guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
+            ctx.beginPDFPage(nil)
+            draw(ctx)
+            ctx.endPDFPage()
+            ctx.closePDF()
+            ok = true
+        }
+        return ok ? url : nil
+    }
+}
+
+private struct VisitReportPage: View {
+    let baby: Baby
+    let author: String
+
+    private var age: BabyAge { baby.age }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 14) {
+                    growth
+                    basics
+                    teeth
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 14) {
+                    skills
+                    sick
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            questions
+            Spacer(minLength: 0)
+            Text(tr("Prepared by \(author) with BabyMeter. Notes from parents, not a diagnosis. Growth percentiles from WHO standards; skills from the CDC checklists.",
+                    "أعدّه \(author) بتطبيق BabyMeter. ملاحظات من الأهل وليست تشخيصًا. نسب النمو من معايير منظمة الصحة العالمية، والمهارات من قوائم CDC."))
+                .font(.system(size: 7.5))
+                .foregroundStyle(Color(white: 0.45))
+        }
+        .padding(28)
+        .frame(width: 595, height: 842, alignment: .topLeading)
+        .background(Color.white)
+        .foregroundStyle(Color(red: 0.13, green: 0.19, blue: 0.31))
+    }
+
+    // MARK: Blocks
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(tr("Visit notes: \(baby.displayName)", "ملاحظات الزيارة: \(baby.displayName)"))
+                    .font(.serifSize(22, weight: .bold))
+                Spacer()
+                Text(Date.now.formatted(date: .long, time: .omitted)).font(.system(size: 9)).foregroundStyle(Color(white: 0.4))
+            }
+            Text(facts.joined(separator: "  ·  ")).font(.system(size: 9.5))
+            Rectangle().fill(Color(red: 0.73, green: 0.33, blue: 0.21)).frame(height: 1.5).padding(.top, 4)
+        }
+    }
+
+    private var facts: [String] {
+        var out = [tr("Born \(baby.birth.formatted(date: .abbreviated, time: .omitted))", "الولادة \(baby.birth.formatted(date: .abbreviated, time: .omitted))"),
+                   tr("Age \(age.text)", "العمر \(age.text)")]
+        if age.usesCorrectedAge { out.append(tr("Corrected \(age.correctedText)", "المصحّح \(age.correctedText)")) }
+        if baby.weeksAtBirth != 40 { out.append(tr("Born at \(baby.weeksAtBirth) weeks", "وُلد بالأسبوع \(baby.weeksAtBirth)")) }
+        out.append(baby.isGirl ? tr("Girl", "بنت") : tr("Boy", "ولد"))
+        return out
+    }
+
+    private func block<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title.uppercased()).font(.system(size: 8.5, weight: .bold)).tracking(L10n.isArabic ? 0 : 0.8)
+                .foregroundStyle(Color(red: 0.73, green: 0.33, blue: 0.21))
+            content().font(.system(size: 9.5))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color(red: 0.98, green: 0.96, blue: 0.93), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var growth: some View {
+        block(tr("Growth", "النمو")) {
+            if let g = baby.growthList.last, let date = g.date {
+                let months = Double(BabyAge(birthDate: baby.birth, now: date).days) / 30.4375
+                Text(tr("Measured \(date.formatted(date: .abbreviated, time: .omitted))", "قيس في \(date.formatted(date: .abbreviated, time: .omitted))"))
+                    .foregroundStyle(Color(white: 0.4))
+                ForEach(GrowthMeasure.allCases) { m in
+                    let v = m == .weight ? g.weightKg : (m == .length ? g.lengthCm : g.headCm)
+                    let unit = m == .weight ? tr("kg", "كغ") : tr("cm", "سم")
+                    if v > 0 {
+                        let p = WHOGrowth.percentile(v, measure: m, girl: baby.isGirl, months: months)
+                        Text("\(m.title.text): \(String(format: "%.1f", v)) \(unit)  ·  \(tr("\(Int(p.rounded()))th percentile", "المئين \(Int(p.rounded()))"))")
+                    }
+                }
+                if baby.growthList.count > 1, let first = baby.growthList.first, first.weightKg > 0, g.weightKg > 0, let d0 = first.date {
+                    let days = max(1, date.timeIntervalSince(d0) / 86400)
+                    Text(tr("Since \(d0.formatted(date: .abbreviated, time: .omitted)): \(Int(((g.weightKg - first.weightKg) * 1000 / days).rounded())) g a day",
+                            "منذ \(d0.formatted(date: .abbreviated, time: .omitted)): \(Int(((g.weightKg - first.weightKg) * 1000 / days).rounded())) غ يوميًا"))
+                }
+            } else {
+                Text(tr("No measurements saved.", "لا قياسات محفوظة.")).foregroundStyle(Color(white: 0.5))
+            }
+        }
+    }
+
+    private var basics: some View {
+        let since = Date.now.addingTimeInterval(-7 * 86400)
+        let logs = baby.logList.filter { ($0.start ?? .distantPast) >= since }
+        func perDay(_ k: CareKind) -> Double { Double(logs.filter { $0.kind == k.rawValue }.count) / 7 }
+        let sleep = logs.filter { $0.kind == CareKind.sleep.rawValue }
+            .reduce(0.0) { $0 + (($1.end ?? $1.start ?? .now).timeIntervalSince($1.start ?? .now)) } / 3600 / 7
+        return block(tr("Last 7 days, per day", "آخر 7 أيام، في اليوم")) {
+            if logs.isEmpty {
+                Text(tr("Feeds, diapers and sleep were not logged.", "لم تُسجّل الرضعات والحفاضات والنوم.")).foregroundStyle(Color(white: 0.5))
+            } else {
+                Text(tr("Feeds \(fmt(perDay(.feed)))  ·  Wet \(fmt(perDay(.wet)))  ·  Dirty \(fmt(perDay(.dirty)))",
+                        "رضعات \(fmt(perDay(.feed)))  ·  مبلل \(fmt(perDay(.wet)))  ·  براز \(fmt(perDay(.dirty)))"))
+                if sleep > 0 { Text(tr("Logged sleep \(fmt(sleep)) h", "نوم مسجّل \(fmt(sleep)) ساعة")) }
+            }
+        }
+    }
+
+    private func fmt(_ v: Double) -> String { String(format: v < 10 ? "%.1f" : "%.0f", v) }
+
+    private var teeth: some View {
+        block(tr("Teeth", "الأسنان")) {
+            let t = baby.eruptedTeeth.values.compactMap(\.date).sorted()
+            if let first = t.first {
+                Text(tr("\(t.count) of 20. First at \(BabyAge.text(birthDate: baby.birth, at: first)).", "\(t.count) من 20. الأول بعمر \(BabyAge.text(birthDate: baby.birth, at: first))."))
+            } else {
+                Text(tr("None yet.", "لا أسنان بعد.")).foregroundStyle(Color(white: 0.5))
+            }
+        }
+    }
+
+    private var skills: some View {
+        block(tr("Skills to discuss", "مهارات للنقاش")) {
+            let list = baby.milestonesToDiscuss
+            if list.isEmpty {
+                Text(tr("None marked \"not yet\" for this age.", "لا مهارات مؤشّر عليها «ليس بعد» لهذا العمر.")).foregroundStyle(Color(white: 0.5))
+            } else {
+                ForEach(list.prefix(7)) { m in
+                    Text("• \(m.text.text) (\(tr("by", "بعمر")) \(Milestones.label(m.months)))")
+                }
+                if list.count > 7 { Text(tr("and \(list.count - 7) more", "و\(list.count - 7) غيرها")).foregroundStyle(Color(white: 0.45)) }
+            }
+            let current = Milestones.currentCheckpoint(devMonths: age.developmentalMonths)
+            let done = Milestones.items(at: current).filter { baby.answer(for: $0.id) == .yes }.count
+            Text(tr("By \(Milestones.label(current)): \(done) of \(Milestones.items(at: current).count) skills marked done.",
+                    "بعمر \(Milestones.label(current)): \(done) من \(Milestones.items(at: current).count) مهارات منجزة."))
+                .foregroundStyle(Color(white: 0.4))
+        }
+    }
+
+    private var sick: some View {
+        block(tr("Sick days, last 14 days", "أيام المرض، آخر 14 يومًا")) {
+            let items = baby.recentHealth(days: 14)
+            if items.isEmpty {
+                Text(tr("Nothing logged.", "لا شيء مسجّل.")).foregroundStyle(Color(white: 0.5))
+            } else {
+                let temps = items.filter { $0.healthKind == .temperature }
+                if let max = temps.max(by: { $0.amount < $1.amount }) {
+                    Text(tr("Highest temperature \(TempUnit.text(max.amount)), \(temps.count) readings", "أعلى حرارة \(TempUnit.text(max.amount))، \(temps.count) قياسات"))
+                        .bold()
+                }
+                ForEach(items.filter { $0.healthKind != .temperature }.prefix(9), id: \.objectID) { log in
+                    Text("• \((log.start ?? .now).formatted(.dateTime.day().month(.abbreviated).hour().minute()))  \(log.healthTitle)")
+                        .lineLimit(2)
+                }
+            }
+        }
+    }
+
+    private var questions: some View {
+        block(tr("Our questions", "أسئلتنا")) {
+            let open = baby.openQuestions
+            if open.isEmpty {
+                Text(tr("No questions written down.", "لا أسئلة مكتوبة.")).foregroundStyle(Color(white: 0.5))
+            } else {
+                ForEach(Array(open.prefix(10).enumerated()), id: \.offset) { i, q in
+                    Text("\(i + 1). \(q.detail ?? "")").lineLimit(3)
+                }
+            }
+        }
+    }
+}

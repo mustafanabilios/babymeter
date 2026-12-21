@@ -277,6 +277,17 @@ enum SearchEngine {
         return nil
     }
 
+    /// Questions about a check-up, a fever or a medicine lead to the doctor visit kit.
+    static func pointsToVisitKit(_ query: String) -> Bool {
+        let words: Set<String> = Set(["doctor", "pediatrician", "paediatrician", "visit", "checkup", "appointment", "vaccine", "vaccines",
+                                      "shots", "medicine", "medication", "dose", "paracetamol", "acetaminophen", "tylenol", "ibuprofen",
+                                      "calpol", "nurofen", "sick", "ill", "thermometer",
+                                      "طبيب", "دكتور", "الدكتور", "زياره", "موعد", "فحص", "تطعيم", "تطعيمات", "دواء", "خافض", "مسكن",
+                                      "باراسيتامول", "ايبوبروفين", "مريض", "تعبان", "ميزان"].map(SearchText.fold))
+            .union(SearchText.synonyms[0])
+        return SearchText.tokens(query).contains { t in words.contains(t) || words.contains { $0.count > 4 && t.count > 4 && ($0.hasPrefix(t) || t.hasPrefix($0)) } }
+    }
+
     // MARK: Before typing
 
     /// Quick searches that fit this baby's age right now.

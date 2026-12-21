@@ -25,6 +25,7 @@ struct TodayView: View {
                 VStack(spacing: 22) {
                     greeting.reveal(0)
                     hero.reveal(1)
+                    if baby.isSickDay { DoctorVisitCard(baby: baby).reveal(2) }
                     if showsBasics && (state.concerns.contains(Concern.feeding.rawValue) || state.concerns.contains(Concern.sleep.rawValue) || age.months < 3) {
                         DailyBasicsCard(baby: baby).reveal(2).scrollDepth()
                         thisWeek.reveal(3).scrollDepth()
@@ -32,6 +33,7 @@ struct TodayView: View {
                         thisWeek.reveal(2).scrollDepth()
                         if showsBasics { DailyBasicsCard(baby: baby).reveal(3).scrollDepth() }
                     }
+                    if !baby.isSickDay { DoctorVisitCard(baby: baby).reveal(4).scrollDepth() }
                     tryToday.reveal(4).scrollDepth()
                     if state.concerns.contains(Concern.memories.rawValue) {
                         firstPrompt.reveal(4).scrollDepth()

@@ -196,6 +196,20 @@ final class FamilyActivity: @unchecked Sendable {
             return Item(baby: b.displayName, author: who, text: tr("\(who) added a new measurement", "\(who) أضاف قياسًا جديدًا"),
                         babyURI: b.objectID.uriRepresentation().absoluteString)
 
+        case let log as CareLog:
+            // Health notes only (feeds and diapers would be too many): so the other parent knows
+            // a medicine was given, or a fever was taken, without asking.
+            guard let kind = log.healthKind, let b = log.baby, isSharedBaby(b), let who = by(log), who != me else { return nil }
+            let time = (log.start ?? .now).formatted(date: .omitted, time: .shortened)
+            let text: String
+            switch kind {
+            case .medicine: text = tr("\(who) gave \(log.healthTitle) at \(time)", "\(who) أعطى \(log.healthTitle) الساعة \(time)")
+            case .temperature: text = tr("\(who) took a temperature: \(log.healthTitle) at \(time)", "\(who) قاس الحرارة: \(log.healthTitle) الساعة \(time)")
+            case .symptom: text = tr("\(who) noted: \(log.healthTitle)", "\(who) سجّل: \(log.healthTitle)")
+            case .question: text = tr("\(who) added a question for the doctor", "\(who) أضاف سؤالًا للطبيب")
+            }
+            return Item(baby: b.displayName, author: who, text: text, babyURI: b.objectID.uriRepresentation().absoluteString)
+
         case let c as MilestoneCheck:
             guard c.status == MilestoneAnswer.yes.rawValue, let b = c.baby, isSharedBaby(b),
                   let id = c.milestoneID, let milestone = Milestones.milestone(id: id) else { return nil }

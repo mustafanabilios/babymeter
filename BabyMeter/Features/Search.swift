@@ -16,6 +16,7 @@ struct SearchView: View {
     @State private var results = SearchResults()
     @State private var recents = RecentSearches.all
     @State private var target: SearchTarget?
+    @State private var showVisit = false
     @FocusState private var focused: Bool
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -46,6 +47,7 @@ struct SearchView: View {
             Task { await SearchTip.opened.donate() }
         }
         .searchDestinations($target, baby: baby)
+        .sheet(isPresented: $showVisit) { DoctorVisitView(baby: baby) }
         .paywallHost()
     }
 
@@ -155,6 +157,24 @@ struct SearchView: View {
     @ViewBuilder
     private var found: some View {
         if let sign = results.danger { dangerCard(sign) }
+        if SearchEngine.pointsToVisitKit(query) {
+            Button { remember(); showVisit = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "stethoscope").foregroundStyle(Palette.sky)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr("Doctor visit and sick day log", "زيارة الطبيب وسجل المرض"))
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                        Text(tr("Temperatures, medicines, questions and a report for the doctor", "الحرارة والأدوية والأسئلة وتقرير للطبيب"))
+                            .font(.caption).foregroundStyle(Palette.inkSoft)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer()
+                    chevron
+                }
+                .card(padding: 14, fill: Palette.skySoft.opacity(0.7))
+            }
+            .buttonStyle(.pressable)
+        }
         if let month = results.month {
             Text(tr("Everything from month \(month)", "كل ما يخص الشهر \(month)"))
                 .font(.serif(.title3))
