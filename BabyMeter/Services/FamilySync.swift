@@ -24,7 +24,10 @@ final class SyncStatus {
         observer = NotificationCenter.default.addObserver(
             forName: NSPersistentCloudKitContainer.eventChangedNotification,
             object: Persistence.shared.container,
-            queue: .main
+            // Never `.main` here: Core Data posts this in the middle of a sync and waits for the observer to return.
+            // If the main thread is itself waiting for Core Data at that moment, both wait for ever and iOS ends
+            // the app (that was the launch crash of build 134). The handler only hands the news over.
+            queue: nil
         ) { note in
             guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
                     as? NSPersistentCloudKitContainer.Event, event.endDate != nil else { return }
