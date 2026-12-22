@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   shots:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       ONLY: film
