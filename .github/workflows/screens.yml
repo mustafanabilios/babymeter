@@ -9,7 +9,11 @@ permissions:
 
 jobs:
   shots:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
       ONLY: film
@@ -125,6 +129,11 @@ jobs:
           fi
           rm -f out/*warmup*
           ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.os }}
+          path: out
       - name: Save screenshots to the screens-out branch
         run: |
           cd out
