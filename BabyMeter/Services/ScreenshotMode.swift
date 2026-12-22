@@ -27,6 +27,10 @@ enum ScreenshotMode {
     static let splashDemo = args.contains("-BMSplashDemo")
     static var isActive: Bool { onboardingStep != nil || paywall != nil || demoTab != nil || splashDemo }
 
+    /// -BMReal seed|run launches exactly as on a parent's phone (splash, saved store, iCloud set up, widgets), not as
+    /// a demo. `seed` first saves the sample family; `run` then opens it from disk. The release check uses it.
+    static let realRun: String? = value("BMReal")
+
     static let photos: [Data] = (ProcessInfo.processInfo.environment["BM_PHOTOS"] ?? "")
         .split(separator: ",")
         .compactMap { try? Data(contentsOf: URL(fileURLWithPath: String($0))) }
@@ -47,7 +51,7 @@ enum ScreenshotMode {
     /// moments, teeth, milestones and growth entries. Runs once per install.
     @MainActor
     static func seedDemo(into persistence: Persistence) {
-        guard demoTab != nil else { return }
+        guard demoTab != nil || realRun == "seed" else { return }
         let context = persistence.viewContext
         let request = NSFetchRequest<Baby>(entityName: "Baby")
         if let count = try? context.count(for: request), count > 0 { return }
