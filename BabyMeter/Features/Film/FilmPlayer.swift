@@ -19,7 +19,7 @@ final class FilmRenderer {
     let context: CIContext
     let commands: MTLCommandQueue?
 
-    init(plan: FilmPlan, clips: [String: FilmClip], pixelWidth: Int, keep: Int = 7) {
+    init(plan: FilmPlan, clips: [String: FilmClip], pixelWidth: Int, keep: Int = 8) {
         self.plan = plan
         let device = MTLCreateSystemDefaultDevice()
         let queue = device?.makeCommandQueue()
@@ -29,7 +29,7 @@ final class FilmRenderer {
         let context = queue.map { CIContext(mtlCommandQueue: $0, options: options) } ?? CIContext(options: options)
         self.context = context
         canvas = FilmCanvas(pixelWidth: pixelWidth)
-        photos = FilmPhotos(maxSide: max(500, min(2100, pixelWidth * 2)), keep: keep)
+        photos = FilmPhotos(maxSide: max(500, min(1900, pixelWidth * 2)), keep: keep)
         stage = FilmStage(plan: plan, photos: photos, clips: clips, canvas: canvas) { image, rect in
             context.createCGImage(image, from: rect, format: .BGRA8, colorSpace: nil) ?? context.createCGImage(image, from: rect)
         }
@@ -341,7 +341,7 @@ final class FilmExport: @unchecked Sendable {
         let url = folder.appendingPathComponent((safe.isEmpty ? "BabyMeter" : safe) + " BabyMeter.mp4")
         try? FileManager.default.removeItem(at: url)
 
-        let renderer = FilmRenderer(plan: plan, clips: reel.clips, pixelWidth: pixelWidth, keep: 5)
+        let renderer = FilmRenderer(plan: plan, clips: reel.clips, pixelWidth: pixelWidth)
         let size = renderer.canvas.bounds.size
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true

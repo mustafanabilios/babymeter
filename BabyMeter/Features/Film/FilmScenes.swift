@@ -265,8 +265,7 @@ final class StoryScene: FilmScene {
         var dice = FilmDice(23)
         var y: CGFloat = 1900
         for shot in stage.plan.shots {
-            let photo = stage.photos.photo(shot.pick)
-            let aspect = photo?.aspect ?? 0.75
+            let aspect = stage.photos.aspect(shot.pick)
             let size: CGSize = aspect < 0.9 ? CGSize(width: 830, height: 1080) : aspect < 1.15 ? CGSize(width: 880, height: 900) : CGSize(width: 940, height: 720)
             let hasTitle = !shot.pick.title.isEmpty
             let words: CGFloat = hasTitle ? 330 : shot.showsAge ? 150 : 0
@@ -592,7 +591,7 @@ final class NightScene: FilmScene {
         guard inT > 0, outT < 1, let picture = s.picture(shot, t) else { return }
         let a = Ease.smooth(inT * 1.5) * (1 - Ease.smooth(outT * 1.25))
         guard a > 0.003 else { return }
-        let still = s.photos.photo(shot.pick)?.aspect ?? picture.aspect
+        let still = s.photos.aspect(shot.pick)
         let r = frame(still)
         // Comes up from below, floats, and is left behind as the camera climbs.
         let y = (1 - Ease.out(inT)) * -620 + Ease.into(outT) * 900 + sin(t * 0.9 + Double(shot.index)) * 9
@@ -615,7 +614,7 @@ final class NightScene: FilmScene {
         let local = t - shot.start - 0.35
         let gone = Ease.smooth((t - shot.end + 0.5) / 0.42)
         guard local > 0, gone < 1 else { return }
-        let r = frame(s.photos.photo(shot.pick)?.aspect ?? 0.75)
+        let r = frame(s.photos.aspect(shot.pick))
         // A small constellation in the clear sky beside the moon.
         let stars = Self.patterns[shot.index % Self.patterns.count]
         let at = CGPoint(x: 120, y: 190)
@@ -701,6 +700,8 @@ final class JoyScene: FilmScene {
     private let groups: [[FilmShot]]
     private struct Piece { let x, vx, vy, spin, size, delay: Double; let color: UInt32; let kind: Int }
     private let confetti: [Piece]
+    /// The photos that come back at the end.
+    private let favourites: [FilmShot]
 
     private static let grounds: [UInt32] = [0xFFC94D, 0xF4785B, 0x7EC4F2, 0x9BD49A, 0xB9A3F0, 0xFF9DB0]
     private static let ink: UInt32 = 0x22304F
@@ -725,6 +726,7 @@ final class JoyScene: FilmScene {
         }
         flush()
         groups = out
+        favourites = Array(stage.plan.shots.sorted { $0.pick.score > $1.pick.score }.prefix(6))
         var dice = FilmDice(55)
         confetti = (0..<110).map { i in
             Piece(x: dice.roll(-0.05, 1.05), vx: dice.roll(-190, 190), vy: dice.roll(-1700, -500), spin: dice.roll(-7, 7), size: dice.roll(16, 40),
@@ -760,6 +762,7 @@ final class JoyScene: FilmScene {
         for (i, g) in groups.enumerated() where t > g[0].start - 0.14 && t < (g.last?.end ?? 0) + 0.3 {
             if g.count == 1 { sticker(g[0], i, t) } else { bands(g, i, t) }
         }
+        if t > ending - 2.5 { s.photos.prepare(Array(favourites.map(\.pick))) }
         if t > ending { wall(t) }
         c.draw { ctx in
             if t < plan.bodyStart + 0.4 { title(ctx, t) }
@@ -839,7 +842,7 @@ final class JoyScene: FilmScene {
 
     private func sticker(_ shot: FilmShot, _ i: Int, _ t: Double) {
         guard let picture = s.picture(shot, t) else { return }
-        let aspect = s.photos.photo(shot.pick)?.aspect ?? picture.aspect
+        let aspect = s.photos.aspect(shot.pick)
         let size: CGSize = aspect < 0.9 ? CGSize(width: 800, height: 1020) : aspect < 1.15 ? CGSize(width: 860, height: 860) : CGSize(width: 920, height: 700)
         let hasWords = !shot.pick.title.isEmpty || shot.showsAge
         let r = CGRect(x: (W - size.width) / 2, y: H * (hasWords ? 0.43 : 0.5) - size.height / 2, width: size.width, height: size.height)
@@ -946,9 +949,8 @@ final class JoyScene: FilmScene {
 
     /// The favourites come back one by one around the last words.
     private func wall(_ t: Double) {
-        let picks = plan.shots.sorted { $0.pick.score > $1.pick.score }.prefix(6)
         let spots: [(CGFloat, CGFloat, Double)] = [(0.23, 0.17, -0.09), (0.77, 0.19, 0.08), (0.5, 0.115, 0.02), (0.22, 0.83, 0.07), (0.78, 0.81, -0.08), (0.5, 0.885, 0.03)]
-        for (n, shot) in picks.enumerated() {
+        for (n, shot) in favourites.enumerated() {
             let local = t - plan.bodyEnd - Double(n) * beat / 2
             let k = Ease.spring(local, response: 0.42, damping: 0.55)
             guard k > 0.01, let photo = s.photos.photo(shot.pick) else { continue }

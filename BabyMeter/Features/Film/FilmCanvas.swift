@@ -62,7 +62,7 @@ final class FilmPhotos: @unchecked Sendable {
     private static let focusCache = NSCache<NSString, NSValue>()
     private let keep: Int
 
-    init(maxSide: Int, keep: Int = 7) { self.maxSide = maxSide; self.keep = keep }
+    init(maxSide: Int, keep: Int = 8) { self.maxSide = maxSide; self.keep = keep }
 
     func photo(_ pick: FilmPick) -> FilmPhoto? {
         lock.lock()
@@ -93,6 +93,24 @@ final class FilmPhotos: @unchecked Sendable {
                 self.lock.unlock()
             }
         }
+    }
+
+    private var aspects: [String: CGFloat] = [:]
+
+    /// Width over height, read from the file's header without decoding the photo.
+    func aspect(_ pick: FilmPick) -> CGFloat {
+        lock.lock()
+        defer { lock.unlock() }
+        if let hit = aspects[pick.id] { return hit }
+        var value: CGFloat = 0.75
+        if let data = pick.still, let source = CGImageSourceCreateWithData(data as CFData, nil),
+           let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           let w = info[kCGImagePropertyPixelWidth] as? Double, let h = info[kCGImagePropertyPixelHeight] as? Double, w > 0, h > 0 {
+            let turned = (info[kCGImagePropertyOrientation] as? UInt32 ?? 1) >= 5
+            value = CGFloat(turned ? h / w : w / h)
+        }
+        aspects[pick.id] = value
+        return value
     }
 
     private func store(_ photo: FilmPhoto, _ id: String) {
