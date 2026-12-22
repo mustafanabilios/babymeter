@@ -37,6 +37,16 @@ for pair in $UDIDS; do
     [ "$ALIVE" = yes ] || FAILED=1
     xcrun simctl terminate "$UDID" "$BID" 2>/dev/null; sleep 2
   done
+  # The family's additions as real notifications: who, what, the photo, the number on the icon.
+  D=$(xcrun simctl get_app_container "$UDID" "$BID" data)
+  for how in keep all; do
+    rm -f "$D/Documents/notices.txt"
+    xcrun simctl launch "$UDID" "$BID" -BMDemo today -BMDemoScreen notices -BMFilm $how -AppleLanguages "(ar)" >/dev/null
+    for i in $(seq 1 30); do [ -f "$D/Documents/notices.txt" ] && break; sleep 2; done
+    cat "$D/Documents/notices.txt" | tee "$OUT/$IOS-notices-$how.txt"
+    xcrun simctl terminate "$UDID" "$BID" 2>/dev/null; sleep 4
+    xcrun simctl io "$UDID" screenshot "$OUT/$IOS-home-$how.png" >/dev/null 2>&1
+  done
   xcrun simctl shutdown "$UDID"
 done
 sleep 5

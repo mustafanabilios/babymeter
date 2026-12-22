@@ -100,7 +100,7 @@ final class FamilyInbox {
     /// Runs from launch, also when iCloud wakes the app in the background and no screen is built.
     func start() {
         guard observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: .babyMeterDataChanged, object: nil, queue: .main) { _ in
+        observer = NotificationCenter.default.addObserver(forName: .babyMeterDataChanged, object: nil, queue: nil) { _ in
             Task { @MainActor in FamilyInbox.shared.scheduleRefresh() }
         }
         scheduleRefresh()
