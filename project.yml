@@ -93,7 +93,7 @@ targets:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
         UIRequiredDeviceCapabilities: [arm64]
-        NSPhotoLibraryAddUsageDescription: "BabyMeter saves the month cards and posters you choose to keep to your Photos."
+        NSPhotoLibraryAddUsageDescription: "BabyMeter saves the month cards, posters and films you choose to keep to your Photos."
         NSPhotoLibraryUsageDescription: "Choose photos of your baby to keep with their firsts and memories."
         NSCameraUsageDescription: "Take a photo of your baby for their firsts and memories."
         UISupportedInterfaceOrientations:

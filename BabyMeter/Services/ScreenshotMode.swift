@@ -20,6 +20,8 @@ enum ScreenshotMode {
     static let demoTab: MainTab? = value("BMDemo").flatMap(MainTab.init(rawValue:))
     /// -BMDemoScreen story|poster|play|family|teething|growth opens that screen over the demo tab.
     static let demoScreen: String? = value("BMDemoScreen")
+    /// -BMFilm cinema|story|night|joy picks the template for the studio and film checks.
+    static let filmStyle: String? = value("BMFilm")
     static let searchQuery: String = value("BMSearch") ?? ""
     /// -BMSplashDemo plays the launch splash in the Simulator (for recording it).
     static let splashDemo = args.contains("-BMSplashDemo")
@@ -71,6 +73,11 @@ enum ScreenshotMode {
             guard let photo = pic(idx) else { continue }
             let m = persistence.make(Moment.self, for: baby)
             m.baby = baby; m.uuid = UUID(); m.date = day(60 + i * 70); m.photo = photo; m.createdAt = m.date; m.createdBy = i.isMultiple(of: 2) ? "Mom" : "Dad"
+            if i == 4 {
+                m.createdAt = Date.now.addingTimeInterval(-2_400)
+                m.createdBy = tr("Dad", "بابا")
+                m.note = tr("Look who's walking!", "انظروا من يمشي!")
+            }
         }
         for (i, id) in ["O", "P", "E", "F", "D"].enumerated() {
             let t = persistence.make(ToothRecord.self, for: baby)
@@ -84,6 +91,18 @@ enum ScreenshotMode {
             let g = persistence.make(GrowthEntry.self, for: baby)
             g.baby = baby; g.uuid = UUID(); g.date = day(i * 80); g.weightKg = w; g.lengthCm = l
         }
+        // What the rest of the family added lately, for the inbox.
+        func basic(_ kind: CareKind, _ hoursAgo: Double) {
+            let l = persistence.make(CareLog.self, for: baby)
+            l.baby = baby; l.uuid = UUID(); l.kind = kind.rawValue; l.start = Date.now.addingTimeInterval(-hoursAgo * 3600)
+            l.createdBy = tr("Grandma", "تيتا")
+        }
+        for h in [26.0, 28, 31, 33] { basic(.feed, h) }
+        for h in [27.0, 30] { basic(.wet, h) }
+        basic(.sleep, 29)
+        let weighed = persistence.make(GrowthEntry.self, for: baby)
+        weighed.baby = baby; weighed.uuid = UUID(); weighed.date = Date.now.addingTimeInterval(-3 * 86_400)
+        weighed.weightKg = 9.7; weighed.lengthCm = 75; weighed.createdBy = tr("Grandma", "تيتا")
         // A sick day and questions for the doctor visit screen.
         let now = Date.now
         func health(_ kind: HealthKind, _ hoursAgo: Double, _ detail: String?, _ temp: Double = 0, _ by: String, end: Date? = nil) {

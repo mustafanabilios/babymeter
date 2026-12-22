@@ -10,9 +10,9 @@ struct MemoriesView: View {
     @Environment(AppState.self) private var state
     @Environment(PlusStore.self) private var store
 
-    enum Pane: Hashable { case firsts, moments }
+    enum Pane: Hashable { case firsts, film, moments }
 
-    @State private var pane: Pane = .moments
+    @State private var pane: Pane = ScreenshotMode.demoScreen == "film" ? .film : .moments
     // Pull to sync with the family
     @State private var pull = PullTracker()
     @State private var sync: SyncState = .idle
@@ -29,6 +29,7 @@ struct MemoriesView: View {
     @State private var cardMonth: Int?
     @State private var openFirst: OpenFirst?
     @State private var showPoster = false
+    @State private var filmStyle: FilmStyle?
     @State private var metrics = ReelMetrics()
     @Namespace private var zoom
 
@@ -47,6 +48,7 @@ struct MemoriesView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     FluidSegmented(options: [(value: Pane.moments, title: tr("Moments", "اللحظات")),
+                                             (value: Pane.film, title: baby.filmTitle),
                                              (value: Pane.firsts, title: tr("Firsts", "الأوائل"))],
                                    selection: $pane)
                         .padding(.horizontal, Metrics.pad)
@@ -57,7 +59,10 @@ struct MemoriesView: View {
                         FirstsReel(baby: baby, metrics: metrics, zoom: zoom,
                                    open: { id in openFirst = OpenFirst(id: id) },
                                    export: { showPoster = true })
-                        .transition(.opacity.combined(with: .offset(y: 18)))
+                        .transition(.opacity)
+                    case .film:
+                        FilmPane(baby: baby, width: metrics.width, addMoment: { newMoment = true }, open: { filmStyle = $0 })
+                            .transition(.opacity)
                     case .moments:
                         VStack(alignment: .leading, spacing: 26) {
                             moments.reveal(0)
@@ -66,7 +71,7 @@ struct MemoriesView: View {
                         .padding(.horizontal, Metrics.pad)
                         .padding(.bottom, 30)
                         .readableWidth()
-                        .transition(.opacity.combined(with: .offset(y: 18)))
+                        .transition(.opacity)
                     }
                 }
                 .padding(.top, sync == .idle ? 0 : Self.holdHeight)
@@ -137,6 +142,7 @@ struct MemoriesView: View {
                 MonthCardSheet(baby: baby, month: id.month)
             }
             .sheet(isPresented: $showPoster) { PosterSheet(baby: baby) }
+            .fullScreenCover(item: $filmStyle) { style in FilmStudio(baby: baby, startStyle: style) }
             .onChange(of: state.openPoster, initial: true) { _, open in
                 guard open else { return }
                 state.openPoster = false
@@ -263,7 +269,7 @@ struct MemoriesView: View {
                 .card(padding: 22)
             } else {
                 MomentStage(baby: baby, selection: $momentSelection,
-                            paused: storyOpen || albumMoment != nil || newMoment || state.selectedTab != .memories,
+                            paused: storyOpen || filmStyle != nil || albumMoment != nil || newMoment || state.selectedTab != .memories,
                             zoom: zoom,
                             openStory: { storyOpen = true },
                             openAlbum: { albumMoment = ObjectSheet($0) })

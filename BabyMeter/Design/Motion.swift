@@ -193,6 +193,9 @@ struct FluidSegmented<Value: Hashable>: View {
                 } label: {
                     Text(option.title)
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 6)
                         .foregroundStyle(selected ? Palette.ink : Palette.inkSoft)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .background {

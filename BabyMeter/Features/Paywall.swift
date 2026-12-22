@@ -158,6 +158,7 @@ struct KeepsakePaywall: View {
         case .widget: return tr("\(name), on your Home Screen", "\(name) على شاشتك الرئيسية")
         case .cards: return tr("Every month, beautifully kept", "كل شهر… محفوظ بجمال")
         case .poster: return tr("\(name)'s firsts, on your wall", "أوائل \(name)… على حائطك")
+        case .film: return tr("\(name)'s first year, as a film", "سنة \(name) الأولى… في فيلم")
         case .visitReport: return tr("Walk into every check-up prepared", "ادخل كل زيارة للطبيب وأنت مستعد")
         case .memories: return tr("\(name)'s firsts deserve more than a camera roll", "أوائل \(name) تستحق أكثر من ألبوم الصور")
         default: return tr("Keep all of \(name)'s first years", "احفظ سنوات \(name) الأولى كاملة")
@@ -170,6 +171,7 @@ struct KeepsakePaywall: View {
         case .guide: return tr("Every answer, every age — without the 3 a.m. searching.", "كل الإجابات لكل الأعمار — بلا بحث في الثالثة فجرًا.")
         case .growth: return tr("See exactly where \(name) sits on the WHO curves.", "اعرف موقع \(name) بدقة على منحنيات منظمة الصحة العالمية.")
         case .poster: return tr("Every poster style, print-ready and without the BabyMeter line.", "كل أشكال البوستر، جاهزة للطباعة وبدون سطر BabyMeter.")
+        case .film: return tr("Four templates, original music, your own words. Save it and share it as often as you like.", "أربعة قوالب وموسيقى أصلية وكلماتكم أنتم. احفظه وشاركه متى شئت.")
         case .visitReport: return tr("A one-page report for the pediatrician: growth, skills, sick days and your questions.", "تقرير من صفحة واحدة لطبيب الأطفال: النمو والمهارات وأيام المرض وأسئلتك.")
         default: return tr("Know what's normal, catch what matters early, and keep every first.", "اعرف الطبيعي، والتقط المهم مبكرًا، واحفظ كل «أول مرة».")
         }

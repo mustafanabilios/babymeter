@@ -159,6 +159,8 @@ struct RootView: View {
                     case "family": SettingsView(baby: baby, babies: Array(babies))
                     case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
                     case "visit": DoctorVisitView(baby: baby)
+                    case "studio": FilmStudio(baby: baby, startStyle: ScreenshotMode.filmStyle.flatMap(FilmStyle.init(rawValue:)) ?? .cinema)
+                    case "filmtest": FilmTestView(baby: baby)
                     case "whatsnew": WhatsNewView()
                     case "inbox": FamilyInboxView(baby: baby).task { FamilyInbox.shared.follow(baby) }
                     default: MainTabs(baby: baby, babies: Array(babies))

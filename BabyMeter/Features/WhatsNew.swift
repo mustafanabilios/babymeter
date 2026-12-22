@@ -17,20 +17,20 @@ struct ReleaseNotes {
     let version: String
     let items: [Item]
 
-    static let current = ReleaseNotes(version: "2.1", items: [
-        Item(symbol: "stethoscope", tint: Palette.sky,
-             title: LText("Doctor visit", "زيارة الطبيب"),
-             detail: LText("Your next check-up, your questions for the doctor, and a one-page report to share or print.",
-                           "فحصك القادم، أسئلتك للطبيب، وتقرير من صفحة واحدة تشاركه أو تطبعه.")),
-        Item(symbol: "thermometer.medium", tint: Palette.alert,
-             title: LText("A sick-day log for both parents", "سجل مرض للوالدين معًا"),
-             detail: LText("Temperatures, medicines and symptoms in one place, with who gave what and when. When to call about a fever, by age.",
-                           "الحرارة والأدوية والأعراض في مكان واحد، مع من أعطى ماذا ومتى. ومتى تتصل بالطبيب بسبب الحرارة حسب العمر.")),
+    static let current = ReleaseNotes(version: "2.2", items: [
+        Item(symbol: "film.stack", tint: Palette.clay,
+             title: LText("Your baby's film", "فيديو طفلك"),
+             detail: LText("Your photos and videos become a short film with music. Four templates, your own words, in Memories.",
+                           "صوركم وفيديوهاتكم تصبح فيلمًا قصيرًا مع موسيقى. أربعة قوالب وكلماتكم أنتم، في الذكريات.")),
         Item(symbol: "bell.badge", tint: Palette.butter,
-             title: LText("Check-up reminders", "تذكير قبل الفحص"),
-             detail: LText("A nudge three days before each check-up to write your questions down.",
-                           "تنبيه قبل كل فحص بثلاثة أيام لتكتب أسئلتك.")),
-        Item(symbol: "sparkles", tint: Palette.clay,
+             title: LText("Family updates", "جديد العائلة"),
+             detail: LText("The new bell on Today shows what each person in the family added. Tap a line to open it.",
+                           "الجرس الجديد في صفحة اليوم يعرض ما أضافه كل فرد من العائلة. اضغط على أي سطر لفتحه.")),
+        Item(symbol: "hare", tint: Palette.sage,
+             title: LText("Lighter and smoother", "أخف وأسلس"),
+             detail: LText("Pages open at once and scrolling follows your finger, even with hundreds of photos.",
+                           "الصفحات تفتح فورًا والتمرير يتبع إصبعك، حتى مع مئات الصور.")),
+        Item(symbol: "sparkles", tint: Palette.lilac,
              title: LText("Polishing up the app", "لمسات على التطبيق"),
              detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")),
     ])
