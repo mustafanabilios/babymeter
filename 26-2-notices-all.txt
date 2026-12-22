@@ -1,0 +1,20 @@
+granted true
+
+== after the family's additions: unread 6, on the iPhone 4
+- جديد من ماما | أسامة | الحرارة 100.2°F | photo 0 | badge 6 | 1
+- جديد من ماما | أسامة | أعراض: رشح، سعال | photo 0 | badge 6 | 1
+- جديد من بابا | أسامة | أُعطي دواء: باراسيتامول · 4 مل | photo 0 | badge 6 | 1
+- جديد من بابا | أسامة | الحرارة 101.1°F | photo 0 | badge 6 | 1
+
+== refreshed again, nothing new: unread 6, on the iPhone 4
+- جديد من ماما | أسامة | الحرارة 100.2°F | photo 0 | badge 6 | 1
+- جديد من ماما | أسامة | أعراض: رشح، سعال | photo 0 | badge 6 | 1
+- جديد من بابا | أسامة | أُعطي دواء: باراسيتامول · 4 مل | photo 0 | badge 6 | 1
+- جديد من بابا | أسامة | الحرارة 101.1°F | photo 0 | badge 6 | 1
+
+== opened one: unread 5, on the iPhone 3
+- جديد من ماما | أسامة | أعراض: رشح، سعال | photo 0 | badge 6 | 1
+- جديد من بابا | أسامة | أُعطي دواء: باراسيتامول · 4 مل | photo 0 | badge 6 | 1
+- جديد من بابا | أسامة | الحرارة 101.1°F | photo 0 | badge 6 | 1
+
+== mark all seen: unread 0, on the iPhone 0
