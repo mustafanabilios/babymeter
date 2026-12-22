@@ -300,7 +300,7 @@ enum FilmArt {
     /// White that melts away at the top and bottom, for a wide photo laid over its own blur.
     static let feather: CIImage = baked(CGSize(width: 16, height: 400)) { ctx in
         let g = CGGradient(colorsSpace: sRGB, colors: [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.cgColor, UIColor.white.cgColor,
-                                                       UIColor.white.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 0.12, 0.88, 1])
+                                                       UIColor.white.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 0.18, 0.82, 1])
         if let g { ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 400), options: []) }
     }
 

@@ -1,3 +1,4 @@
+import CloudKit
 import CoreData
 import Observation
 import SwiftUI
@@ -144,20 +145,28 @@ final class FamilyInbox {
     // MARK: Gathering
 
     private static func collect(for baby: Baby) -> [FamilyUpdate] {
-        let mine = FamilyActivity.myNames
+        let mine = FamilyActivity.myNames.union(AppState.shared.role.titles)
         let since = Date.now.addingTimeInterval(-days * 86_400)
         let birth = baby.birth
         var out: [FamilyUpdate] = []
 
         /// The name of the family member who saved it, or nil when it was this parent (or unknown).
-        func other(_ name: String?) -> String? {
-            let n = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return n.isEmpty || mine.contains(n) ? nil : n
+        func clean(_ name: String?) -> String { (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        // Two parents can go by the same name ("Mom" on both phones). iCloud knows whose account saved it.
+        let doubtful: [NSManagedObject] = baby.momentList.filter { mine.contains(clean($0.createdBy)) && ($0.createdAt ?? $0.date ?? .distantPast) >= since }
+            + baby.firstList.filter { mine.contains(clean($0.createdBy)) && ($0.createdAt ?? $0.date ?? .distantPast) >= since }
+            + baby.healthList.filter { mine.contains(clean($0.createdBy)) && ($0.start ?? .distantPast) >= since }
+        let foreign = FamilyOrigin.savedByOthers(doubtful, baby: baby)
+        func other(_ name: String?, _ object: NSManagedObject? = nil) -> String? {
+            let n = clean(name)
+            if n.isEmpty { return nil }
+            if mine.contains(n) { return object.map { foreign.contains($0.objectID) } == true ? n : nil }
+            return n
         }
         func at(_ date: Date?) -> String { date.map { tr("At \(BabyAge.text(birthDate: birth, at: $0))", "بعمر \(BabyAge.text(birthDate: birth, at: $0))") } ?? "" }
 
         for m in baby.momentList {
-            guard let who = other(m.createdBy), let when = m.createdAt ?? m.date, when >= since else { continue }
+            guard let who = other(m.createdBy, m), let when = m.createdAt ?? m.date, when >= since else { continue }
             let note = (m.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let count = m.mediaCount
             let title = m.hasVideo ? tr("New moment with a video", "لحظة جديدة مع فيديو")
@@ -168,7 +177,7 @@ final class FamilyInbox {
                                     destination: .open(.moment(m.objectID))))
         }
         for item in FirstsReelData.items(for: baby) {
-            guard let f = item.first, let who = other(f.createdBy), let when = f.createdAt ?? f.date, when >= since else { continue }
+            guard let f = item.first, let who = other(f.createdBy, f), let when = f.createdAt ?? f.date, when >= since else { continue }
             out.append(FamilyUpdate(id: "first-" + (f.uuid?.uuidString ?? f.cacheKey), kind: .first, author: who, date: when,
                                     title: tr("A new first: \(f.title)", "أول مرة جديدة: \(f.title)"), detail: at(f.date),
                                     photo: f.photo, photoKey: f.cacheKey, destination: .open(.first(item.id))))
@@ -193,7 +202,7 @@ final class FamilyInbox {
                                     title: tr("New skill", "مهارة جديدة"), detail: milestone.text.text, photo: nil, photoKey: "", destination: .growth))
         }
         for log in baby.healthList {
-            guard let who = other(log.createdBy), let when = log.start, when >= since, let kind = log.healthKind else { continue }
+            guard let who = other(log.createdBy, log), let when = log.start, when >= since, let kind = log.healthKind else { continue }
             let title: String, shown: FamilyUpdate.Kind
             switch kind {
             case .temperature: title = tr("Temperature \(TempUnit.text(log.amount))", "الحرارة \(TempUnit.text(log.amount))"); shown = .temperature
@@ -250,5 +259,26 @@ enum FamilyMediaLog {
         if let last = list.last, last.moment == moment, Date.now.timeIntervalSince(last.date) < 600 { return }
         list.append(Event(moment: moment, date: .now))
         if let data = try? JSONEncoder().encode(Array(list.suffix(60))) { UserDefaults.standard.set(data, forKey: key) }
+    }
+}
+
+/// Which records another iCloud account created, asked once per record.
+@MainActor
+enum FamilyOrigin {
+    private static var known: [NSManagedObjectID: Bool] = [:]
+
+    static func savedByOthers(_ objects: [NSManagedObject], baby: Baby) -> Set<NSManagedObjectID> {
+        let persistence = Persistence.shared
+        let isShared = baby.objectID.persistentStore == persistence.sharedStore
+            || ((try? persistence.container.fetchShares(matching: [baby.objectID])) ?? [:]).isEmpty == false
+        guard isShared else { return [] }
+        let new = objects.map(\.objectID).filter { !$0.isTemporaryID && known[$0] == nil }
+        if !new.isEmpty {
+            for (id, record) in persistence.container.records(for: new) {
+                guard let creator = record.creatorUserRecordID else { continue }
+                known[id] = creator.recordName != CKCurrentUserDefaultName
+            }
+        }
+        return Set(objects.map(\.objectID).filter { known[$0] == true })
     }
 }

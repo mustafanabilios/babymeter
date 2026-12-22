@@ -35,6 +35,15 @@ enum ParentRole: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The role's name in both languages: a parent may have saved things under either.
+    var titles: [String] {
+        switch self {
+        case .mom: ["Mom", "أم"]
+        case .dad: ["Dad", "أب"]
+        case .caregiver: ["Caregiver", "مقدّم رعاية"]
+        }
+    }
+
     var greetingName: String {
         switch self {
         case .mom: tr("Mama", "ماما")
