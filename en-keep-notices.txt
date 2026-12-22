@@ -1,0 +1,15 @@
+granted true
+
+== after the family's additions: unread 4, on the iPhone 3
+- New from Dad | Osama | New photo: Look who's walking! / Go and have a look! | photo 1 | badge 4 | 1
+- New from Dad | Osama | Gave medicine: Paracetamol · 4 ml | photo 0 | badge 4 | 1
+- New from Dad | Osama | Temperature 101.1°F | photo 0 | badge 4 | 1
+
+== refreshed again, nothing new: unread 4, on the iPhone 3
+- New from Dad | Osama | New photo: Look who's walking! / Go and have a look! | photo 1 | badge 4 | 1
+- New from Dad | Osama | Gave medicine: Paracetamol · 4 ml | photo 0 | badge 4 | 1
+- New from Dad | Osama | Temperature 101.1°F | photo 0 | badge 4 | 1
+
+== opened one: unread 3, on the iPhone 2
+- New from Dad | Osama | Gave medicine: Paracetamol · 4 ml | photo 0 | badge 4 | 1
+- New from Dad | Osama | Temperature 101.1°F | photo 0 | badge 4 | 1
