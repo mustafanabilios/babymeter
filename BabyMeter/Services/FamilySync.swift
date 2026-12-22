@@ -131,6 +131,7 @@ final class FamilyActivity: @unchecked Sendable {
             saveToken(last.token)
 
             var newMoments = Set<NSManagedObjectID>()
+            var arrived: [NSManagedObject] = []
             var imported = false
             for tx in transactions where (tx.author ?? "").contains("import") {
                 for change in tx.changes ?? [] {
@@ -139,8 +140,11 @@ final class FamilyActivity: @unchecked Sendable {
                     switch object {
                     case is Moment:
                         newMoments.insert(object.objectID)
-                    case is GrowthEntry:
-                        FamilyArrivals.add(object)
+                        arrived.append(object)
+                    case is FirstMoment, is ToothRecord, is GrowthEntry:
+                        arrived.append(object)
+                    case let log as CareLog where log.healthKind != nil:
+                        arrived.append(object)
                     case let media as MomentMedia:
                         // Photos of a moment that was just created arrive with it, sometimes a little later: only
                         // photos added to an older moment are news. They came from iCloud, so someone else added
@@ -153,6 +157,7 @@ final class FamilyActivity: @unchecked Sendable {
                     }
                 }
             }
+            FamilyArrivals.add(arrived)
             if imported { Task { @MainActor in FamilyInbox.shared.scheduleRefresh() } }
         }
     }

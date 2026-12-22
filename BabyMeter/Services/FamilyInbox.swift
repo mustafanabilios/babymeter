@@ -1,4 +1,3 @@
-import CloudKit
 import CoreData
 import Observation
 import SwiftUI
@@ -208,19 +207,17 @@ final class FamilyInbox {
         let birth = baby.birth
         var out: [FamilyUpdate] = []
 
+        // Two parents can go by the same default name ("Mom" on both phones). What this phone received from
+        // iCloud under that name was saved somewhere else, so it counts as the family's.
+        let titles = Set(ParentRole.allCases.flatMap(\.titles))
+        let arrivals = FamilyArrivals.all
+
         /// The name of the family member who saved it, or nil when it was this parent (or unknown).
-        func clean(_ name: String?) -> String { (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
-        // Two parents can go by the same name ("Mom" on both phones). iCloud knows whose account saved it.
-        let doubtful: [NSManagedObject] = baby.momentList.filter { mine.contains(clean($0.createdBy)) && ($0.createdAt ?? $0.date ?? .distantPast) >= since }
-            + baby.firstList.filter { mine.contains(clean($0.createdBy)) && ($0.createdAt ?? $0.date ?? .distantPast) >= since }
-            + baby.healthList.filter { mine.contains(clean($0.createdBy)) && ($0.start ?? .distantPast) >= since }
-            + baby.toothList.filter { mine.contains(clean($0.createdBy)) }
-            + baby.growthList.filter { mine.contains(clean($0.createdBy)) }
-        let foreign = FamilyOrigin.savedByOthers(doubtful, baby: baby)
         func other(_ name: String?, _ object: NSManagedObject? = nil) -> String? {
-            let n = clean(name)
+            let n = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if n.isEmpty { return nil }
-            if mine.contains(n) { return object.map { foreign.contains($0.objectID) } == true ? n : nil }
+            if !mine.contains(n) { return n }
+            guard titles.contains(n), let object, arrivals[object.cacheKey] != nil else { return nil }
             return n
         }
         func at(_ date: Date?) -> String { date.map { tr("At \(BabyAge.text(birthDate: birth, at: $0))", "بعمر \(BabyAge.text(birthDate: birth, at: $0))") } ?? "" }
@@ -249,7 +246,7 @@ final class FamilyInbox {
         }
         for g in baby.growthList {
             // A measurement is dated the day it was taken, which can be weeks ago: what counts here is when it arrived.
-            guard let who = other(g.createdBy, g), let when = FamilyArrivals.date(g) ?? g.date, when >= since else { continue }
+            guard let who = other(g.createdBy, g), let when = arrivals[g.cacheKey] ?? g.date, when >= since else { continue }
             let units = AppState.shared.units
             let parts = [g.weightKg > 0 ? units.weight(g.weightKg) : "", g.lengthCm > 0 ? units.length(g.lengthCm) : ""].filter { !$0.isEmpty }
             out.append(FamilyUpdate(id: "growth-" + (g.uuid?.uuidString ?? g.cacheKey), kind: .growth, author: who, date: when,
@@ -323,40 +320,19 @@ enum FamilyMediaLog {
     }
 }
 
-/// Which records another iCloud account created, asked once per record.
-@MainActor
-enum FamilyOrigin {
-    private static var known: [NSManagedObjectID: Bool] = [:]
-
-    static func savedByOthers(_ objects: [NSManagedObject], baby: Baby) -> Set<NSManagedObjectID> {
-        let persistence = Persistence.shared
-        let isShared = baby.objectID.persistentStore == persistence.sharedStore
-            || ((try? persistence.container.fetchShares(matching: [baby.objectID])) ?? [:]).isEmpty == false
-        guard isShared else { return [] }
-        let new = objects.map(\.objectID).filter { !$0.isTemporaryID && known[$0] == nil }
-        if !new.isEmpty {
-            for (id, record) in persistence.container.records(for: new) {
-                guard let creator = record.creatorUserRecordID else { continue }
-                known[id] = creator.recordName != CKCurrentUserDefaultName
-            }
-        }
-        return Set(objects.map(\.objectID).filter { known[$0] == true })
-    }
-}
-
-/// When this phone received a record from iCloud, for the ones that don't carry it themselves.
+/// When this phone received a record from iCloud, for what the record can't say itself: when a measurement was
+/// really added, and whether something saved under this parent's own name came from another phone.
 enum FamilyArrivals {
     private static let key = "inbox.arrivals"
 
-    static func add(_ object: NSManagedObject) {
-        var map = UserDefaults.standard.dictionary(forKey: key) as? [String: Date] ?? [:]
-        map[object.cacheKey] = .now
-        if map.count > 80 { for old in map.sorted(by: { $0.value < $1.value }).prefix(map.count - 80) { map[old.key] = nil } }
-        UserDefaults.standard.set(map, forKey: key)
-    }
+    static var all: [String: Date] { UserDefaults.standard.dictionary(forKey: key) as? [String: Date] ?? [:] }
 
-    static func date(_ object: NSManagedObject) -> Date? {
-        (UserDefaults.standard.dictionary(forKey: key) as? [String: Date])?[object.cacheKey]
+    static func add(_ objects: [NSManagedObject]) {
+        guard !objects.isEmpty else { return }
+        var map = all
+        for object in objects { map[object.cacheKey] = .now }
+        if map.count > 400 { for old in map.sorted(by: { $0.value < $1.value }).prefix(map.count - 400) { map[old.key] = nil } }
+        UserDefaults.standard.set(map, forKey: key)
     }
 }
 

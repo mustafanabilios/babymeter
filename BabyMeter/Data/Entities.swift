@@ -20,11 +20,27 @@ public class Baby: NSManagedObject {
     @NSManaged public var growth: NSSet?
     @NSManaged public var logs: NSSet?
     @NSManaged public var teeth: NSSet?
+}
 
-    /// Sorted lists and lookups, worked out once per change of the family's data instead of on every
-    /// redraw. Only used on the main context (see `cached`).
-    fileprivate var memo: [String: Any] = [:]
-    fileprivate var memoStamp: [String: Int] = [:]
+/// Sorted lists and lookups, worked out once per change of the family's data instead of on every redraw.
+/// Main thread only, and kept beside the records rather than inside them: Core Data creates and recycles
+/// its objects itself, so a class it manages holds nothing but what is stored.
+private enum BabyMemo {
+    private static var values: [NSManagedObjectID: [String: (count: Int, value: Any)]] = [:]
+    private static var tick = -1
+
+    static func get(_ id: NSManagedObjectID, _ key: String, _ count: Int) -> Any? {
+        if tick != DataClock.tick {
+            values.removeAll(keepingCapacity: true)
+            tick = DataClock.tick
+        }
+        guard let hit = values[id]?[key], hit.count == count else { return nil }
+        return hit.value
+    }
+
+    static func set(_ id: NSManagedObjectID, _ key: String, _ count: Int, _ value: Any) {
+        values[id, default: [:]][key] = (count, value)
+    }
 }
 
 /// Counts changes to the family's data on the main context. Anything derived from it stays valid until the count moves.
@@ -157,11 +173,9 @@ extension Baby {
     /// it comes from, so a record added a moment ago (before Core Data announces it) is never missed.
     private func cached<T>(_ key: String, _ count: Int, _ make: () -> T) -> T {
         guard Thread.isMainThread, let context = managedObjectContext, context.concurrencyType == .mainQueueConcurrencyType else { return make() }
-        let stamp = DataClock.tick &* 100_003 &+ count
-        if memoStamp[key] == stamp, let hit = memo[key] as? T { return hit }
+        if let hit = BabyMemo.get(objectID, key, count) as? T { return hit }
         let value = make()
-        memo[key] = value
-        memoStamp[key] = stamp
+        BabyMemo.set(objectID, key, count, value)
         return value
     }
 

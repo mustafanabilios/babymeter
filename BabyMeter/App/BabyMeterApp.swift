@@ -216,6 +216,10 @@ struct RootView: View {
             }
         }
         .task {
+            if ScreenshotMode.realRun == "seed" {
+                ScreenshotMode.seedDemo(into: .shared)
+                state.hasOnboarded = true
+            }
             guard let tab = ScreenshotMode.demoTab else { return }
             ScreenshotMode.seedDemo(into: .shared)
             state.selectedTab = tab
