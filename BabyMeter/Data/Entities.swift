@@ -20,6 +20,30 @@ public class Baby: NSManagedObject {
     @NSManaged public var growth: NSSet?
     @NSManaged public var logs: NSSet?
     @NSManaged public var teeth: NSSet?
+
+    /// Sorted lists and lookups, worked out once per change of the family's data instead of on every
+    /// redraw. Only used on the main context (see `cached`).
+    fileprivate var memo: [String: Any] = [:]
+    fileprivate var memoStamp: [String: Int] = [:]
+}
+
+/// Counts changes to the family's data on the main context. Anything derived from it stays valid until the count moves.
+enum DataClock {
+    private(set) static var tick = 0
+    private static var observer: NSObjectProtocol?
+
+    static func start(_ context: NSManagedObjectContext) {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: .NSManagedObjectContextObjectsDidChange, object: context, queue: nil) { _ in
+            tick &+= 1
+            NotificationCenter.default.post(name: .babyMeterDataChanged, object: nil)
+        }
+    }
+}
+
+extension Notification.Name {
+    /// Something in the family's data changed: saved here, or arrived from iCloud.
+    static let babyMeterDataChanged = Notification.Name("babyMeterDataChanged")
 }
 
 @objc(CareLog)
@@ -129,56 +153,89 @@ extension Baby {
 
     var photoImage: UIImage? { photo.flatMap(UIImage.init(data:)) }
 
-    var checkList: [MilestoneCheck] { (checks as? Set<MilestoneCheck>).map(Array.init) ?? [] }
+    /// Returns `make()` and keeps it until the data changes. `count` is the size of the relationship
+    /// it comes from, so a record added a moment ago (before Core Data announces it) is never missed.
+    private func cached<T>(_ key: String, _ count: Int, _ make: () -> T) -> T {
+        guard Thread.isMainThread, let context = managedObjectContext, context.concurrencyType == .mainQueueConcurrencyType else { return make() }
+        let stamp = DataClock.tick &* 100_003 &+ count
+        if memoStamp[key] == stamp, let hit = memo[key] as? T { return hit }
+        let value = make()
+        memo[key] = value
+        memoStamp[key] = stamp
+        return value
+    }
+
+    var checkList: [MilestoneCheck] {
+        cached("checks", checks?.count ?? 0) { (checks as? Set<MilestoneCheck>).map(Array.init) ?? [] }
+    }
+
+    private var checksByID: [String: MilestoneCheck] {
+        cached("checksByID", checks?.count ?? 0) {
+            Dictionary(checkList.compactMap { c in c.milestoneID.map { ($0, c) } }, uniquingKeysWith: { a, _ in a })
+        }
+    }
 
     var firstList: [FirstMoment] {
-        ((firsts as? Set<FirstMoment>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        cached("firsts", firsts?.count ?? 0) {
+            ((firsts as? Set<FirstMoment>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        }
     }
 
     var momentList: [Moment] {
-        ((moments as? Set<Moment>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        cached("moments", moments?.count ?? 0) {
+            ((moments as? Set<Moment>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        }
     }
 
     var growthList: [GrowthEntry] {
-        ((growth as? Set<GrowthEntry>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+        cached("growth", growth?.count ?? 0) {
+            ((growth as? Set<GrowthEntry>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+        }
     }
 
     var toothList: [ToothRecord] {
-        ((teeth as? Set<ToothRecord>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+        cached("teeth", teeth?.count ?? 0) {
+            ((teeth as? Set<ToothRecord>).map(Array.init) ?? []).sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+        }
     }
 
     /// One record per tooth (the earliest, if two parents saved the same tooth).
     var eruptedTeeth: [String: ToothRecord] {
-        var map: [String: ToothRecord] = [:]
-        for record in toothList { if let id = record.toothID, map[id] == nil { map[id] = record } }
-        return map
+        cached("teethByID", teeth?.count ?? 0) {
+            var map: [String: ToothRecord] = [:]
+            for record in toothList { if let id = record.toothID, map[id] == nil { map[id] = record } }
+            return map
+        }
     }
 
     /// Feeds, diapers and sleep, newest first. Health notes share the same record type
     /// (see `healthList`) and are kept out of the daily basics.
     var logList: [CareLog] {
-        let basics = Set(CareKind.allCases.map(\.rawValue))
-        return allLogs.filter { basics.contains($0.kind ?? "") }
+        cached("basics", logs?.count ?? 0) {
+            let basics = Set(CareKind.allCases.map(\.rawValue))
+            return allLogs.filter { basics.contains($0.kind ?? "") }
+        }
     }
 
     /// Temperatures, medicines, symptoms and questions for the doctor, newest first.
     var healthList: [CareLog] {
-        let health = Set(HealthKind.allCases.map(\.rawValue))
-        return allLogs.filter { health.contains($0.kind ?? "") }
+        cached("health", logs?.count ?? 0) {
+            let health = Set(HealthKind.allCases.map(\.rawValue))
+            return allLogs.filter { health.contains($0.kind ?? "") }
+        }
     }
 
     private var allLogs: [CareLog] {
-        ((logs as? Set<CareLog>).map(Array.init) ?? []).sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }
+        cached("logs", logs?.count ?? 0) {
+            ((logs as? Set<CareLog>).map(Array.init) ?? []).sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }
+        }
     }
 
     func answer(for milestoneID: String) -> MilestoneAnswer {
-        let match = checkList.first { $0.milestoneID == milestoneID }
-        return MilestoneAnswer(rawValue: match?.status ?? 0) ?? .unanswered
+        MilestoneAnswer(rawValue: check(for: milestoneID)?.status ?? 0) ?? .unanswered
     }
 
-    func check(for milestoneID: String) -> MilestoneCheck? {
-        checkList.first { $0.milestoneID == milestoneID }
-    }
+    func check(for milestoneID: String) -> MilestoneCheck? { checksByID[milestoneID] }
 
     func first(kind: String) -> FirstMoment? {
         firstList.first { $0.kind == kind }

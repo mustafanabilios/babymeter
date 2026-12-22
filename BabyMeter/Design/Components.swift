@@ -140,19 +140,13 @@ struct BabyPhoto: View {
     var cornerRadius: CGFloat? = nil
 
     var body: some View {
-        Group {
-            if let image = ImageTools.thumbnail(for: data, key: key, maxSide: max(size * 3, 300)) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
+        StoredPhoto(data: data, key: key, maxSide: max(size * 2.4, 200)) {
                 ZStack {
                     LinearGradient(colors: [Palette.claySoft, Palette.butterSoft], startPoint: .topLeading, endPoint: .bottomTrailing)
                     Text(String(name.prefix(1)).uppercased())
                         .font(.serifSize(size * 0.42))
                         .foregroundStyle(Palette.clay)
                 }
-            }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius ?? size / 2, style: .continuous))

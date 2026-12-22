@@ -98,48 +98,69 @@ enum Reminders {
 // MARK: - Widget bridge
 
 /// Writes the active baby's snapshot and a few downscaled photos into the App Group.
+/// Only when something the widget shows has changed, and never on the thread that draws the app:
+/// decoding and re-encoding six photos takes long enough to freeze a scroll.
 enum WidgetBridge {
+    @MainActor private static var pending: Task<Void, Never>?
+    @MainActor private static var lastSignature: String?
+
     @MainActor
     static func update(baby: Baby?, isPremium: Bool) {
         guard let baby, let folder = WidgetSnapshot.photoFolderURL else { return }
+        pending?.cancel()
+        pending = Task { @MainActor in
+            // Let the save, the dismissing sheet or the launch finish first.
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled, !baby.isDeleted, baby.managedObjectContext != nil else { return }
+
+            var photos: [Data] = []
+            if let p = baby.photo { photos.append(p) }
+            if isPremium { photos.append(contentsOf: baby.allPhotos.prefix(5).map(\.data)) }
+
+            let saved = Set(baby.firstList.compactMap(\.kind))
+            let next = FirstsCatalog.nextPrompt(ageMonths: baby.age.developmentalMonths, saved: saved)
+            var snapshot = WidgetSnapshot(
+                babyName: baby.displayName,
+                birthDate: baby.birth,
+                gestationalWeeks: baby.weeksAtBirth,
+                isGirl: baby.isGirl,
+                language: L10n.code,
+                headline: WeeklyGuide.entry(for: baby.age).title.text,
+                nextFirst: next?.title.text,
+                firstsCount: baby.firstList.count,
+                photoFiles: [],
+                isPremium: isPremium,
+                updatedAt: .now
+            )
+            let signature = [baby.cacheKey, snapshot.babyName, "\(snapshot.birthDate.timeIntervalSince1970)", "\(snapshot.gestationalWeeks)",
+                             "\(snapshot.isGirl)", snapshot.language, snapshot.headline, snapshot.nextFirst ?? "", "\(snapshot.firstsCount)",
+                             "\(isPremium)", photos.map { "\($0.count)" }.joined(separator: ",")].joined(separator: "|")
+            guard signature != lastSignature else { return }
+
+            let names = await Task.detached(priority: .utility) { writePhotos(photos, to: folder) }.value
+            guard !Task.isCancelled else { return }
+            snapshot.photoFiles = names
+            snapshot.save()
+            lastSignature = signature
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    private static func writePhotos(_ photos: [Data], to folder: URL) -> [String] {
         let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let old = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
-            for url in old { try? fm.removeItem(at: url) }
-        }
-
-        var photos: [Data] = []
-        if let p = baby.photo { photos.append(p) }
-        if isPremium {
-            photos.append(contentsOf: baby.allPhotos.prefix(5).map(\.data))
-        }
-
+        let old = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         var names: [String] = []
         for (i, data) in photos.enumerated() {
-            guard let jpeg = ImageTools.jpeg(data, maxSide: 700, quality: 0.8) else { continue }
-            let name = "photo-\(i)-\(UUID().uuidString.prefix(6)).jpg"
-            if (try? jpeg.write(to: folder.appendingPathComponent(name), options: .atomic)) != nil {
-                names.append(name)
+            autoreleasepool {
+                guard let cg = ImageTools.downscaled(data, maxSide: 700),
+                      let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.8) else { return }
+                let name = "photo-\(i)-\(UUID().uuidString.prefix(6)).jpg"
+                if (try? jpeg.write(to: folder.appendingPathComponent(name), options: .atomic)) != nil { names.append(name) }
             }
         }
-
-        let saved = Set(baby.firstList.compactMap(\.kind))
-        let next = FirstsCatalog.nextPrompt(ageMonths: baby.age.developmentalMonths, saved: saved)
-        let snapshot = WidgetSnapshot(
-            babyName: baby.displayName,
-            birthDate: baby.birth,
-            gestationalWeeks: baby.weeksAtBirth,
-            isGirl: baby.isGirl,
-            language: L10n.code,
-            headline: WeeklyGuide.entry(for: baby.age).title.text,
-            nextFirst: next?.title.text,
-            firstsCount: baby.firstList.count,
-            photoFiles: names,
-            isPremium: isPremium,
-            updatedAt: .now
-        )
-        snapshot.save()
-        WidgetCenter.shared.reloadAllTimelines()
+        for url in old { try? fm.removeItem(at: url) }
+        return names
     }
 }
 

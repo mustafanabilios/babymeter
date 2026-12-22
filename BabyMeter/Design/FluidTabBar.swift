@@ -72,12 +72,10 @@ struct FluidTabBar: View {
             Capsule()
                 .fill(.clear)
                 .glassEffect(.regular, in: Capsule())
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 8)
         } else {
             Capsule()
                 .fill(.ultraThinMaterial)
                 .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
         }
     }
 
@@ -89,7 +87,7 @@ struct FluidTabBar: View {
                 Haptics.tap(.soft)
             } else {
                 Haptics.select()
-                withAnimation(Motion.fluid) { selection = tab }
+                selection = tab
             }
         } label: {
             VStack(spacing: 3) {
@@ -117,6 +115,7 @@ struct FluidTabBar: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            .animation(Motion.fluid, value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
@@ -196,7 +195,6 @@ private struct GooeyTailLayer: View, Animatable {
                 .blur(radius: 0.5)
                 .drawingGroup()   // the metaball is rendered on the GPU, off the main thread's drawing
             }
-            .shadow(color: Palette.clay.opacity(0.35), radius: 10, y: 4)
             .allowsHitTesting(false)
     }
 }

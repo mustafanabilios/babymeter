@@ -4,44 +4,67 @@ import UIKit
 /// The motion language of BabyMeter: calm, springy, never jumpy.
 /// Every animation in the app uses one of these curves.
 enum Motion {
-    /// Default for state changes: settles quickly with a soft overshoot.
-    static let fluid = Animation.spring(response: 0.42, dampingFraction: 0.82)
+    /// Default for state changes: moves at once and settles quickly, like the system's own.
+    static let fluid = Animation.spring(response: 0.34, dampingFraction: 0.86)
     /// Taps, toggles, selections.
-    static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.76)
+    static let snappy = Animation.spring(response: 0.26, dampingFraction: 0.8)
     /// Celebratory pops.
     static let bouncy = Animation.spring(response: 0.48, dampingFraction: 0.6)
     /// Large surfaces and screen changes.
-    static let gentle = Animation.spring(response: 0.65, dampingFraction: 0.9)
+    static let gentle = Animation.spring(response: 0.5, dampingFraction: 0.92)
 }
 
+/// Generators are kept and warmed up: making one per tap wakes the Taptic Engine cold, which is late
+/// to the finger and costs the frame the tap lands on.
+@MainActor
 enum Haptics {
+    private static var impacts: [Int: UIImpactFeedbackGenerator] = [:]
+    private static let selection = UISelectionFeedbackGenerator()
+    private static let notice = UINotificationFeedbackGenerator()
+
+    static func warmUp() {
+        impact(.light).prepare()
+        selection.prepare()
+    }
+
+    private static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) -> UIImpactFeedbackGenerator {
+        if let g = impacts[style.rawValue] { return g }
+        let g = UIImpactFeedbackGenerator(style: style)
+        impacts[style.rawValue] = g
+        return g
+    }
+
     static func tap(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        let g = impact(style)
+        g.impactOccurred()
+        g.prepare()
     }
 
     static func select() {
-        UISelectionFeedbackGenerator().selectionChanged()
+        selection.selectionChanged()
+        selection.prepare()
     }
 
-    static func success() {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-    }
+    static func success() { notice.notificationOccurred(.success) }
 
-    static func warning() {
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
-    }
+    static func warning() { notice.notificationOccurred(.warning) }
 
     /// A little rhythm for big moments: success, then two soft taps.
     static func celebrate() {
         success()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { tap(.soft) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { tap(.rigid) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(180))
+            tap(.soft)
+            try? await Task.sleep(for: .milliseconds(160))
+            tap(.rigid)
+        }
     }
 }
 
 // MARK: - Reveal on appear
 
-/// Content rises, sharpens and fades in the first time it appears, staggered by index.
+/// Content rises and fades in the first time it appears. Quick and barely staggered: the page should
+/// feel already there, not like it is being put together in front of you.
 struct RevealModifier: ViewModifier {
     let index: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -50,11 +73,10 @@ struct RevealModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 22)
-            .scaleEffect(shown || reduceMotion ? 1 : 0.97, anchor: .top)
+            .offset(y: shown || reduceMotion ? 0 : 10)
             .onAppear {
                 guard !shown else { return }
-                withAnimation(Motion.fluid.delay(min(Double(index), 8) * 0.065)) { shown = true }
+                withAnimation(Motion.fluid.delay(min(Double(index), 5) * 0.022)) { shown = true }
             }
     }
 }
@@ -62,12 +84,12 @@ struct RevealModifier: ViewModifier {
 extension View {
     func reveal(_ index: Int = 0) -> some View { modifier(RevealModifier(index: index)) }
 
-    /// Cards ease back slightly as they leave the viewport while scrolling.
-    func scrollDepth() -> some View {
-        scrollTransition(.interactive, axis: .vertical) { content, phase in
-            content
-                .scaleEffect(phase.isIdentity ? 1 : 0.95)
-                .opacity(phase.isIdentity ? 1 : 0.55)
+    /// A soft shadow cast by a plain rounded shape behind the content. A shadow put on the content itself
+    /// is worked out again from its pixels on every frame it moves; this one is drawn once.
+    func softShadow(cornerRadius: CGFloat, color: Color = .black, opacity: Double, radius: CGFloat, y: CGFloat) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(Palette.surface.shadow(.drop(color: color.opacity(opacity), radius: radius, y: y)))
         }
     }
 }
@@ -118,7 +140,12 @@ struct BreathingGlow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .shadow(color: color.opacity(on ? 0.35 : 0.08), radius: on ? 16 : 6)
+            .background {
+                // Only the opacity of a still glow moves; its blur is never recomputed.
+                Circle().fill(RadialGradient(colors: [color.opacity(0.4), color.opacity(0)], center: .center, startRadius: 10, endRadius: 40))
+                    .scaleEffect(1.55)
+                    .opacity(on ? 1 : 0.25)
+            }
             .onAppear {
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { on = true }

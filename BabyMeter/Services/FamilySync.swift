@@ -77,7 +77,19 @@ final class FamilyActivity: @unchecked Sendable {
     /// The name this parent saves memories under ("Mustafa", "Mom"…), kept in sync by the app.
     static var myAuthor: String {
         get { UserDefaults.standard.string(forKey: "family.myAuthor") ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: "family.myAuthor") }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "family.myAuthor")
+            var names = UserDefaults.standard.stringArray(forKey: "family.myAuthors") ?? []
+            if !newValue.isEmpty, !names.contains(newValue) {
+                names.append(newValue)
+                UserDefaults.standard.set(Array(names.suffix(12)), forKey: "family.myAuthors")
+            }
+        }
+    }
+
+    /// Every name this parent has saved under on this phone (it changes with the app's language and in Settings).
+    static var myNames: Set<String> {
+        Set((UserDefaults.standard.stringArray(forKey: "family.myAuthors") ?? []) + [myAuthor])
     }
 
     func start() {
@@ -148,6 +160,8 @@ final class FamilyActivity: @unchecked Sendable {
         let author: String?
         let text: String
         let babyURI: String
+        /// Where tapping the notification leads: "memories", "visit" or "inbox".
+        var tab = "memories"
     }
 
     private func describe(_ object: NSManagedObject, sharedStore: NSPersistentStore?, ownerHasShares: Bool,
@@ -172,13 +186,16 @@ final class FamilyActivity: @unchecked Sendable {
             return Item(baby: b.displayName, author: who, text: text, babyURI: b.objectID.uriRepresentation().absoluteString)
 
         case let media as MomentMedia:
-            guard let m = media.moment, !insertedMoments.contains(m.objectID), let b = m.baby, isSharedBaby(b) else { return nil }
-            let who = by(m)
-            guard who != me else { return nil }
+            // Photos of a moment that was just created arrive with it, sometimes a little later: only
+            // photos added to an older moment are news. It came from iCloud, so someone else added it,
+            // even when the moment itself is mine.
+            guard let m = media.moment, !insertedMoments.contains(m.objectID), let b = m.baby, isSharedBaby(b),
+                  let added = media.createdAt, let created = m.createdAt, added.timeIntervalSince(created) > 600 else { return nil }
+            if let id = m.uuid?.uuidString { FamilyMediaLog.add(moment: id) }
             let isVideo = media.kind == "video"
             let text = isVideo ? tr("A new video was added to a moment", "أُضيف فيديو جديد إلى لحظة")
                                : tr("A new photo was added to a moment", "أُضيفت صورة جديدة إلى لحظة")
-            return Item(baby: b.displayName, author: who, text: text, babyURI: b.objectID.uriRepresentation().absoluteString)
+            return Item(baby: b.displayName, author: nil, text: text, babyURI: b.objectID.uriRepresentation().absoluteString)
 
         case let f as FirstMoment:
             guard let b = f.baby, isSharedBaby(b), let who = by(f), who != me else { return nil }
@@ -208,7 +225,7 @@ final class FamilyActivity: @unchecked Sendable {
             case .symptom: text = tr("\(who) noted: \(log.healthTitle)", "\(who) سجّل: \(log.healthTitle)")
             case .question: text = tr("\(who) added a question for the doctor", "\(who) أضاف سؤالًا للطبيب")
             }
-            return Item(baby: b.displayName, author: who, text: text, babyURI: b.objectID.uriRepresentation().absoluteString)
+            return Item(baby: b.displayName, author: who, text: text, babyURI: b.objectID.uriRepresentation().absoluteString, tab: "visit")
 
         case let c as MilestoneCheck:
             guard c.status == MilestoneAnswer.yes.rawValue, let b = c.baby, isSharedBaby(b),
@@ -239,7 +256,7 @@ final class FamilyActivity: @unchecked Sendable {
             }
             content.sound = .default
             content.threadIdentifier = "family-\(uri)"
-            content.userInfo = ["babyURI": uri, "tab": "memories"]
+            content.userInfo = ["babyURI": uri, "tab": list.count == 1 ? first.tab : "inbox"]
             let request = UNNotificationRequest(identifier: "family-\(UUID().uuidString)", content: content, trigger: nil)
             UNUserNotificationCenter.current().add(request)
         }

@@ -34,7 +34,7 @@ struct MomentStage: View {
             .matchedTransitionSource(id: "moments-stage", in: zoom) { source in
                 source.clipShape(RoundedRectangle(cornerRadius: MomentStoryPager.inlineRadius, style: .continuous))
             }
-            .shadow(color: .black.opacity(0.08), radius: 22, y: 12)
+            .softShadow(cornerRadius: MomentStoryPager.inlineRadius, opacity: 0.08, radius: 22, y: 12)
             .onScrollVisibilityChange(threshold: 0.3) { visible = $0 }
     }
 }
@@ -261,11 +261,11 @@ struct MomentBubble: View {
 
     var body: some View {
         ZStack {
-            if let image = ImageTools.thumbnail(for: moment.photo, key: moment.cacheKey, maxSide: 220) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                ReelTint.soft(index)
-                BMIconView(icon: .sparkle, size: size * 0.46, color: ReelTint.strong(index), weight: 1.4)
+            StoredPhoto(data: moment.photo, key: moment.cacheKey, maxSide: 180) {
+                ZStack {
+                    ReelTint.soft(index)
+                    BMIconView(icon: .sparkle, size: size * 0.46, color: ReelTint.strong(index), weight: 1.4)
+                }
             }
         }
         .frame(width: size, height: size)
@@ -470,7 +470,7 @@ struct StoryMediaView: View {
 
     var body: some View {
         ZStack {
-            KenBurnsImage(image: item.image(maxSide: 1600), active: playing && item.kind == .photo,
+            KenBurnsImage(item: item, active: playing && item.kind == .photo,
                           featured: featured && item.kind == .photo, seed: seed)
             if item.kind == .video, let url {
                 StoryVideoPlayer(url: url, playing: playing, muted: muted, restart: restart)
@@ -487,7 +487,7 @@ struct StoryMediaView: View {
 
 /// A photo that slowly drifts while it's on screen. A lone photo also gets a light sweep.
 struct KenBurnsImage: View {
-    let image: UIImage?
+    let item: StoryItem
     let active: Bool
     let featured: Bool
     let seed: Int
@@ -500,14 +500,8 @@ struct KenBurnsImage: View {
     var body: some View {
         Color.clear
             .overlay {
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .scaleEffect(zoomed ? (featured ? 1.14 : 1.08) : 1, anchor: Self.anchors[abs(seed) % Self.anchors.count])
-                } else {
-                    Palette.sunken
-                }
+                StoredPhoto(data: item.still, key: item.id, maxSide: 1200) { Palette.sunken }
+                    .scaleEffect(zoomed ? (featured ? 1.14 : 1.08) : 1, anchor: Self.anchors[abs(seed) % Self.anchors.count])
             }
             .clipped()
             .overlay { if featured { LightSweep(trigger: sweep) } }
@@ -541,7 +535,6 @@ struct LightSweep: View {
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
-                .blendMode(.plusLighter)
         }
         .clipped()
         .allowsHitTesting(false)
@@ -740,11 +733,7 @@ private struct AlbumCell: View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
-                if let image = item.image(maxSide: 500) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else {
-                    Palette.sunken
-                }
+                StoredPhoto(data: item.still, key: item.id, maxSide: 360) { Palette.sunken }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(alignment: .bottomLeading) {
@@ -795,13 +784,14 @@ private struct GalleryPage: View {
 
     @State private var player: AVPlayer?
     @State private var zoom: CGFloat = 1
+    @State private var picture: UIImage?
 
     var body: some View {
         Group {
             switch item.kind {
             case .photo:
-                if let image = item.image(maxSide: 2400) {
-                    Image(uiImage: image)
+                if let picture {
+                    Image(uiImage: picture)
                         .resizable()
                         .scaledToFit()
                         .scaleEffect(zoom)
@@ -812,13 +802,17 @@ private struct GalleryPage: View {
             case .video:
                 if let player {
                     VideoPlayer(player: player)
-                } else if let poster = item.image(maxSide: 1600) {
-                    Image(uiImage: poster).resizable().scaledToFit()
+                } else if let picture {
+                    Image(uiImage: picture).resizable().scaledToFit()
                         .overlay { ProgressView().tint(.white) }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            guard picture == nil, let still = item.still else { return }
+            picture = await ImageTools.loadThumbnail(for: still, key: item.id, maxSide: item.kind == .photo ? 1800 : 1200)
+        }
         .task(id: active) {
             guard item.kind == .video else { return }
             if active {

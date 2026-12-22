@@ -129,8 +129,8 @@ struct CelebrationOverlay: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            if !reduceMotion {
-                TimelineView(.animation(minimumInterval: nil, paused: celebrations.bursts.isEmpty)) { timeline in
+            if !reduceMotion, !celebrations.bursts.isEmpty {
+                TimelineView(.animation) { timeline in
                     let now = timeline.date
                     let bursts = celebrations.bursts
                     Canvas { context, size in

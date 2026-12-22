@@ -14,8 +14,7 @@ struct MemoriesView: View {
 
     @State private var pane: Pane = .moments
     // Pull to sync with the family
-    @State private var pull: CGFloat = 0
-    @State private var pullArmed = false
+    @State private var pull = PullTracker()
     @State private var sync: SyncState = .idle
     @ScaledMetric(relativeTo: .largeTitle) private var titleBand: CGFloat = 52
     private static let pullThreshold: CGFloat = 84
@@ -76,16 +75,16 @@ struct MemoriesView: View {
             .onScrollGeometryChange(for: CGFloat.self) { geo in
                 max(0, -(geo.contentOffset.y + geo.contentInsets.top)).rounded()
             } action: { _, new in
-                pull = new
+                pull.distance = new
                 let armed = new >= Self.pullThreshold
-                if armed != pullArmed, sync == .idle {
-                    pullArmed = armed
+                if armed != pull.armed, sync == .idle {
+                    pull.armed = armed
                     if armed { Haptics.tap(.soft) }
                 }
             }
             .onScrollPhaseChange { old, new in
-                if old == .interacting, new != .interacting, pullArmed, sync == .idle {
-                    pullArmed = false
+                if old == .interacting, new != .interacting, pull.armed, sync == .idle {
+                    pull.armed = false
                     Task { await syncNow() }
                 }
             }
@@ -159,14 +158,7 @@ struct MemoriesView: View {
     private var syncHeader: some View {
         switch sync {
         case .idle:
-            // Rides in the gap the pull opens above the large title, filling as the finger travels.
-            if pull > 6 {
-                SyncMark(phase: .pulling(pull / Self.pullThreshold), size: 40)
-                    .scaleEffect(0.7 + 0.3 * min(pull / Self.pullThreshold, 1))
-                    .opacity(Double(min(pull / 30, 1)))
-                    .offset(y: -(titleBand + pull / 2) - 25)
-                    .allowsHitTesting(false)
-            }
+            PullMark(pull: pull, threshold: Self.pullThreshold, titleBand: titleBand)
         case .syncing, .finished:
             VStack(spacing: 6) {
                 SyncMark(phase: markPhase, size: 48)
@@ -280,6 +272,33 @@ struct MemoriesView: View {
     }
 }
 
+/// How far the page is pulled down. Kept outside the page's own state: it changes on every frame of
+/// a pull, and only the little mark that rides the pull should redraw for it.
+@MainActor
+@Observable
+final class PullTracker {
+    var distance: CGFloat = 0
+    @ObservationIgnored var armed = false
+}
+
+/// Rides in the gap the pull opens above the large title, filling as the finger travels.
+private struct PullMark: View {
+    let pull: PullTracker
+    let threshold: CGFloat
+    let titleBand: CGFloat
+
+    var body: some View {
+        let d = pull.distance
+        if d > 6 {
+            SyncMark(phase: .pulling(d / threshold), size: 40)
+                .scaleEffect(0.7 + 0.3 * min(d / threshold, 1))
+                .opacity(Double(min(d / 30, 1)))
+                .offset(y: -(titleBand + d / 2) - 25)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 private struct MonthID: Identifiable {
     let month: Int
     var id: Int { month }
@@ -380,9 +399,11 @@ struct FirstEditor: View {
     private var photoArea: some View {
         let allowed = photo != nil || PhotoAllowance.canAddPhoto(baby: baby, isPremium: store.isPremium)
         ZStack {
-            if let image = photo.flatMap(UIImage.init(data:)) {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .frame(maxWidth: .infinity).frame(height: 300).clipped()
+            if let photo {
+                Color.clear
+                    .frame(maxWidth: .infinity).frame(height: 300)
+                    .overlay { StoredPhoto(data: photo, key: "first-editor", maxSide: 900) { Palette.sunken } }
+                    .clipped()
             } else {
                 Palette.claySoft.opacity(0.6).frame(height: 220)
                 VStack(spacing: 8) {
@@ -701,11 +722,7 @@ private struct DraftThumb: View {
         Color.clear
             .frame(width: 96, height: 128)
             .overlay {
-                if let image = ImageTools.thumbnail(for: draft.still, key: draft.id.uuidString, maxSide: 320) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else {
-                    Palette.sunken
-                }
+                StoredPhoto(data: draft.still, key: draft.id.uuidString, maxSide: 240) { Palette.sunken }
             }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(alignment: .bottomLeading) {
@@ -785,7 +802,7 @@ struct MonthCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ZStack {
-                if let image = photo.flatMap(UIImage.init(data:)) {
+                if let image = ImageTools.thumbnail(for: photo, key: "month-card", maxSide: 960) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
                     style.accent.opacity(0.15)

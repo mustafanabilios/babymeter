@@ -200,7 +200,7 @@ private struct BookPoster: View {
         let photo = item.photo(maxSide: 700)
         let caption = item.isSaved ? item.caption(birth: content.birth, ageMonths: content.ageMonths) : tr("Soon", "قريبًا")
         return ZStack(alignment: .bottom) {
-            ReelBackdrop(item: item, photo: photo, iconSize: w * 0.36, iconLift: h * 0.1)
+            ReelBackdrop(item: item, rendered: photo, iconSize: w * 0.36, iconLift: h * 0.1)
             ReelTitle(caption: caption, title: item.title, onPhoto: photo != nil, accent: ReelTint.strong(item.tint),
                       titleSize: 27, captionSize: 9.5, lines: 1, stacked: false)
                 .padding(.horizontal, 12)

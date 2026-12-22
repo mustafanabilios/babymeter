@@ -122,6 +122,7 @@ final class AppState {
     var openArticleID: String?
     var showSettings = false
     var showDoctorVisit = false
+    var showInbox = false
     var showBabySwitcher = false
 
     /// Bumps whenever the language changes so the whole UI re-renders.

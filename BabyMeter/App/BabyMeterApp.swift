@@ -90,14 +90,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         [.banner, .list, .sound]
     }
 
-    // Tapping a family update opens that baby's memories.
+    // Tapping a family update opens that baby where the change is (or the whole list, for several).
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         let uri = info["babyURI"] as? String
         let tab = info["tab"] as? String
         await MainActor.run {
             if let uri { AppState.shared.selectedBabyURI = uri }
-            if tab == "memories" { AppState.shared.selectedTab = .memories }
+            switch tab {
+            case "memories": AppState.shared.selectedTab = .memories
+            case "visit": AppState.shared.showDoctorVisit = true
+            case "inbox": AppState.shared.showInbox = true
+            default: break
+            }
         }
     }
 
@@ -155,6 +160,7 @@ struct RootView: View {
                     case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
                     case "visit": DoctorVisitView(baby: baby)
                     case "whatsnew": WhatsNewView()
+                    case "inbox": FamilyInboxView(baby: baby).task { FamilyInbox.shared.follow(baby) }
                     default: MainTabs(baby: baby, babies: Array(babies))
                     }
                 } else { Palette.linen.ignoresSafeArea() }
@@ -202,7 +208,10 @@ struct RootView: View {
                   let joined = babies.last(where: { Persistence.shared.isParticipant($0) }) else { return }
             state.selectedBabyURI = joined.objectID.uriRepresentation().absoluteString
         }
-        .task(id: state.displayAuthor) { FamilyActivity.myAuthor = state.displayAuthor }
+        .task(id: state.displayAuthor) {
+            FamilyActivity.myAuthor = state.displayAuthor
+            FamilyInbox.shared.refresh()
+        }
         .task { await Account.verify(state: state) }
     }
 
@@ -242,7 +251,6 @@ struct MainTabs: View {
                             .environment(\.pageIsActive, active)
                             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 78) }
                             .opacity(active ? 1 : 0)
-                            .scaleEffect(active ? 1 : 0.97)
                             .allowsHitTesting(active)
                             .accessibilityHidden(!active)
                             .zIndex(active ? 1 : 0)
@@ -280,12 +288,26 @@ struct MainTabs: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: state.selectedTab) { _, tab in visited.insert(tab) }
+        .task {
+            // Build the other tabs one by one while the parent is still looking at the first,
+            // so the first tap on each one opens a page that is already there.
+            Haptics.warmUp()
+            guard !ScreenshotMode.isActive else { return }
+            try? await Task.sleep(for: .seconds(2.2))
+            for tab in [MainTab.memories, .grow, .guide] where !visited.contains(tab) {
+                guard !Task.isCancelled else { return }
+                visited.insert(tab)
+                try? await Task.sleep(for: .milliseconds(650))
+            }
+        }
         .sheet(isPresented: $state.showSettings) {
             SettingsView(baby: baby, babies: babies)
         }
         .sheet(isPresented: $state.showDoctorVisit) {
             DoctorVisitView(baby: baby)
         }
+        .sheet(isPresented: $state.showInbox) { FamilyInboxView(baby: baby) }
+        .task(id: baby.objectID) { FamilyInbox.shared.follow(baby) }
         .sheet(isPresented: $showWhatsNew) { WhatsNewView() }
         .task {
             // After an update: once, when the splash has gone.

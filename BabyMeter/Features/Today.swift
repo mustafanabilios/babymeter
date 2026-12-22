@@ -27,24 +27,24 @@ struct TodayView: View {
                     hero.reveal(1)
                     if baby.isSickDay { DoctorVisitCard(baby: baby).reveal(2) }
                     if showsBasics && (state.concerns.contains(Concern.feeding.rawValue) || state.concerns.contains(Concern.sleep.rawValue) || age.months < 3) {
-                        DailyBasicsCard(baby: baby).reveal(2).scrollDepth()
-                        thisWeek.reveal(3).scrollDepth()
+                        DailyBasicsCard(baby: baby).reveal(2)
+                        thisWeek.reveal(3)
                     } else {
-                        thisWeek.reveal(2).scrollDepth()
-                        if showsBasics { DailyBasicsCard(baby: baby).reveal(3).scrollDepth() }
+                        thisWeek.reveal(2)
+                        if showsBasics { DailyBasicsCard(baby: baby).reveal(3) }
                     }
-                    if !baby.isSickDay { DoctorVisitCard(baby: baby).reveal(4).scrollDepth() }
-                    tryToday.reveal(4).scrollDepth()
+                    if !baby.isSickDay { DoctorVisitCard(baby: baby).reveal(4) }
+                    tryToday.reveal(4)
                     if state.concerns.contains(Concern.memories.rawValue) {
-                        firstPrompt.reveal(4).scrollDepth()
-                        milestonesCard.reveal(5).scrollDepth()
+                        firstPrompt.reveal(4)
+                        milestonesCard.reveal(5)
                     } else {
-                        milestonesCard.reveal(4).scrollDepth()
-                        firstPrompt.reveal(5).scrollDepth()
+                        milestonesCard.reveal(4)
+                        firstPrompt.reveal(5)
                     }
-                    tipOfTheDay.reveal(6).scrollDepth()
+                    tipOfTheDay.reveal(6)
                     normalNow.reveal(7)
-                    countdown.reveal(8).scrollDepth()
+                    countdown.reveal(8)
                     disclaimer
                 }
                 .padding(.horizontal, Metrics.pad)
@@ -55,7 +55,8 @@ struct TodayView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { babyButton }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    InboxBell { state.showInbox = true }
                     Button {
                         Haptics.tap()
                         state.showSettings = true
@@ -153,12 +154,13 @@ struct TodayView: View {
     private var hero: some View {
         let headline = age.headline
         return ZStack(alignment: .bottomLeading) {
-            if let image = ImageTools.thumbnail(for: baby.photo, key: baby.cacheKey, maxSide: 1000) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
+            if let photo = baby.photo {
+                Color.clear
                     .frame(maxWidth: .infinity)
                     .frame(height: 340)
+                    .overlay {
+                        StoredPhoto(data: photo, key: baby.cacheKey, maxSide: 1000) { Palette.sunken }
+                    }
                     .clipped()
                     .stretchyHeader()
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
@@ -208,13 +210,13 @@ struct TodayView: View {
                 Text(tr("Day \(age.days + 1)", "اليوم \(age.days + 1)"))
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(Palette.surface.opacity(0.82), in: Capsule())
                 if baby.photo != nil {
                     PhotoPickerButton(data: photoBinding) {
                         Image(systemName: "camera")
                             .font(.footnote.weight(.semibold))
                             .frame(width: 32, height: 32)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .background(Palette.surface.opacity(0.82), in: Circle())
                     }
                     .accessibilityLabel(tr("Change photo", "تغيير الصورة"))
                 }
@@ -222,7 +224,7 @@ struct TodayView: View {
             .foregroundStyle(Palette.ink)
             .padding(14)
         }
-        .shadow(color: .black.opacity(0.06), radius: 18, y: 8)
+        .softShadow(cornerRadius: 28, opacity: 0.06, radius: 18, y: 8)
     }
 
     // MARK: This week

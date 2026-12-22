@@ -34,7 +34,7 @@ struct ActivityArt: View {
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
         }
-        .onAppear { onScreen = true }
+        .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
         .onDisappear { onScreen = false }
         .accessibilityHidden(true)
     }

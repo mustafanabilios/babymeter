@@ -498,13 +498,9 @@ struct SearchOrb: View {
                 .foregroundStyle(Palette.onAccent)
                 .frame(width: 66, height: 66)
                 .background {
-                    if #available(iOS 26.0, *) {
-                        Circle().fill(Palette.clay).glassEffect(.regular.tint(Palette.clay).interactive(), in: Circle())
-                    } else {
-                        Circle().fill(Palette.clay)
-                    }
+                    // Solid, so glass behind it would only be paid for and never seen.
+                    Circle().fill(Palette.clay.shadow(.drop(color: .black.opacity(0.14), radius: 12, y: 6)))
                 }
-                .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)

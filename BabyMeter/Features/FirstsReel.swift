@@ -17,6 +17,9 @@ struct ReelItem: Identifiable {
     var title: String { first?.title ?? kind.title.text }
     var icon: BMIcon { first?.icon ?? kind.icon }
 
+    var hasPhoto: Bool { first?.photo != nil }
+
+    /// Decoded right away, for the poster renderer. Cards on screen use `StoredPhoto`.
     func photo(maxSide: CGFloat) -> UIImage? {
         guard let first else { return nil }
         return ImageTools.thumbnail(for: first.photo, key: first.cacheKey, maxSide: maxSide)
@@ -202,12 +205,12 @@ struct ReelCard: View {
     private var height: CGFloat { (width * 1.04).rounded() }
 
     var body: some View {
-        let photo = item.photo(maxSide: 900)
+        let onPhoto = item.hasPhoto
         ZStack(alignment: .bottom) {
-            ReelBackdrop(item: item, photo: photo, iconSize: width * 0.36,
+            ReelBackdrop(item: item, maxSide: 700, iconSize: width * 0.36,
                          iconLift: height * 0.1, drawTrigger: draw)
             ReelTitle(caption: item.caption(birth: birth, ageMonths: ageMonths), title: item.title,
-                      onPhoto: photo != nil, accent: ReelTint.strong(item.tint),
+                      onPhoto: onPhoto, accent: ReelTint.strong(item.tint),
                       titleSize: 31, captionSize: 10.5, lines: 1, stacked: false)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 18)
@@ -216,7 +219,7 @@ struct ReelCard: View {
         .clipShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .onScrollVisibilityChange(threshold: 0.35) { visible in
-            if visible, photo == nil { draw += 1 }
+            if visible, !onPhoto { draw += 1 }
         }
     }
 }
@@ -224,15 +227,24 @@ struct ReelCard: View {
 /// Photo edge to edge with a soft dark fade, or a tinted page with the first's own icon.
 struct ReelBackdrop: View {
     let item: ReelItem
-    let photo: UIImage?
+    /// How large the photo is decoded.
+    var maxSide: CGFloat = 700
+    /// Already decoded, for renderers that can't wait (the poster).
+    var rendered: UIImage? = nil
     let iconSize: CGFloat
     let iconLift: CGFloat
     var drawTrigger: Int = 0
 
     var body: some View {
-        if let photo {
+        if let first = item.first, let photo = first.photo {
             Color.clear
-                .overlay { Image(uiImage: photo).resizable().scaledToFill() }
+                .overlay {
+                    if let rendered {
+                        Image(uiImage: rendered).resizable().scaledToFill()
+                    } else {
+                        StoredPhoto(data: photo, key: first.cacheKey, maxSide: maxSide) { ReelTint.strong(item.tint).opacity(0.5) }
+                    }
+                }
                 .clipped()
                 .overlay {
                     LinearGradient(stops: [.init(color: .black.opacity(0), location: 0.4),
@@ -278,7 +290,6 @@ struct ReelTitle: View {
                 .minimumScaleFactor(0.5)
         }
         .multilineTextAlignment(.center)
-        .shadow(color: onPhoto ? .black.opacity(0.28) : .clear, radius: 8, y: 2)
     }
 
     private var displayTitle: String {
@@ -341,7 +352,6 @@ struct ReelFinale: View {
                 .opacity(t)
                 .offset(y: (1 - t) * 44)
                 .scaleEffect(0.94 + 0.06 * t)
-                .blur(radius: (1 - t) * 8)
         }
     }
 }
@@ -380,8 +390,7 @@ struct FirstPageView: View {
     }
 
     private func page(_ item: ReelItem) -> some View {
-        let photo = item.photo(maxSide: 2000)
-        let onPhoto = photo != nil
+        let onPhoto = item.hasPhoto
         let ageMonths = baby.age.developmentalMonths
         return ZStack(alignment: .bottom) {
             Color.clear
@@ -399,7 +408,7 @@ struct FirstPageView: View {
         }
         .background {
             GeometryReader { geo in
-                ReelBackdrop(item: item, photo: photo, iconSize: min(geo.size.width * 0.46, 260),
+                ReelBackdrop(item: item, maxSide: 1400, iconSize: min(geo.size.width * 0.46, 260),
                              iconLift: geo.size.height * 0.14, drawTrigger: draw)
                     .frame(width: geo.size.width, height: geo.size.height)
                     .overlay(alignment: .top) {

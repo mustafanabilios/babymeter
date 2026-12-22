@@ -10,7 +10,7 @@ settings:
     PRODUCT_NAME: BabyMeterBabyGrowthAndMilestoneTracker
     # Swift 5 language mode on the Swift 6 compiler: modern APIs, no strict-concurrency build breaks.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: 2.1.0
+    MARKETING_VERSION: 2.2.0
     CURRENT_PROJECT_VERSION: "100"
     SUPPORTED_PLATFORMS: iphoneos iphonesimulator
     # iPad must stay supported: the App Store rejects updates that drop a device family.
@@ -80,6 +80,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         CKSharingSupported: true
+        # Lets the app's own animations run at 120 Hz on ProMotion iPhones (they are held to 60 without it).
+        CADisableMinimumFrameDurationOnPhone: true
         CFBundleURLTypes:
           - CFBundleURLName: com.superapp.babymeter
             CFBundleURLSchemes: [babymeter]

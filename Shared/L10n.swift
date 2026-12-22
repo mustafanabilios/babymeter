@@ -15,7 +15,9 @@ enum L10n {
     }
 
     /// Latin digits in both languages keeps numbers, charts and dates consistent.
-    static var locale: Locale { Locale(identifier: isArabic ? "ar@numbers=latn" : "en_US") }
+    static var locale: Locale { isArabic ? arabic : english }
+    private static let arabic = Locale(identifier: "ar@numbers=latn")
+    private static let english = Locale(identifier: "en_US")
 }
 
 func tr(_ en: String, _ ar: String) -> String { L10n.isArabic ? ar : en }
@@ -57,18 +59,23 @@ enum Count {
 
 extension Date {
     /// "12 March 2026" / "12 مارس 2026"
-    var longText: String {
-        let f = DateFormatter()
-        f.locale = L10n.locale
-        f.setLocalizedDateFormatFromTemplate("dMMMMyyyy")
-        return f.string(from: self)
-    }
+    var longText: String { DateText.formatter("dMMMMyyyy").string(from: self) }
 
     /// "12 Mar" / "12 مارس"
-    var shortText: String {
+    var shortText: String { DateText.formatter("dMMM").string(from: self) }
+}
+
+/// Date formatters are slow to make and quick to use, so there is one per pattern and language.
+enum DateText {
+    private static let cache = NSCache<NSString, DateFormatter>()
+
+    static func formatter(_ template: String) -> DateFormatter {
+        let key = "\(template)-\(L10n.code)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
         let f = DateFormatter()
         f.locale = L10n.locale
-        f.setLocalizedDateFormatFromTemplate("dMMM")
-        return f.string(from: self)
+        f.setLocalizedDateFormatFromTemplate(template)
+        cache.setObject(f, forKey: key)
+        return f
     }
 }

@@ -2,6 +2,7 @@ import CoreData
 import CloudKit
 import ImageIO
 import SQLite3
+import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
@@ -70,6 +71,7 @@ final class Persistence {
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         container.viewContext.transactionAuthor = "app"
+        DataClock.start(container.viewContext)
         try? container.viewContext.setQueryGenerationFrom(.current)
 
         #if DEBUG
@@ -278,18 +280,87 @@ enum ImageTools {
         return rendered.jpegData(compressionQuality: quality)
     }
 
-    private static let cache = NSCache<NSString, UIImage>()
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.totalCostLimit = 140 * 1024 * 1024
+        return c
+    }()
 
-    /// Decoded, size-limited image for display, cached per object.
+    static func cacheID(_ data: Data?, key: String, maxSide: CGFloat) -> String {
+        "\(key)-\(Int(maxSide))-\(data?.count ?? 0)"
+    }
+
+    /// The picture if it is already decoded. Never decodes, so it is safe to call from a view's body.
+    static func cached(_ id: String) -> UIImage? { cache.object(forKey: id as NSString) }
+
+    /// Decoded, size-limited image, cached per object. Decodes right here, so it belongs in
+    /// renderers (posters, cards, films); on screen use `StoredPhoto`, which decodes in the background.
     static func thumbnail(for data: Data?, key: String, maxSide: CGFloat = 900) -> UIImage? {
         guard let data else { return nil }
-        let cacheKey = "\(key)-\(Int(maxSide))-\(data.count)" as NSString
-        if let hit = cache.object(forKey: cacheKey) { return hit }
-        guard let image = UIImage(data: data) else { return nil }
-        let size = CGSize(width: maxSide, height: maxSide * image.size.height / max(image.size.width, 1))
-        let thumb = image.preparingThumbnail(of: size) ?? image
-        cache.setObject(thumb, forKey: cacheKey)
-        return thumb
+        let id = cacheID(data, key: key, maxSide: maxSide)
+        if let hit = cached(id) { return hit }
+        return decode(data, id: id, maxSide: maxSide)
+    }
+
+    /// The same picture, decoded on a background thread. At most a few at once, so a screen full of
+    /// photos never starves the CPU that is drawing the scroll.
+    static func loadThumbnail(for data: Data, key: String, maxSide: CGFloat) async -> UIImage? {
+        let id = cacheID(data, key: key, maxSide: maxSide)
+        if let hit = cached(id) { return hit }
+        return await withCheckedContinuation { continuation in
+            decodeQueue.addOperation { continuation.resume(returning: cached(id) ?? decode(data, id: id, maxSide: maxSide)) }
+        }
+    }
+
+    private static let decodeQueue: OperationQueue = {
+        let q = OperationQueue()
+        q.name = "babymeter.photos"
+        q.maxConcurrentOperationCount = 2
+        q.qualityOfService = .userInitiated
+        return q
+    }()
+
+    private static func decode(_ data: Data, id: String, maxSide: CGFloat) -> UIImage? {
+        // `maxSide` is the width a frame needs; a portrait photo filling it is taller.
+        guard let cg = downscaled(data, maxSide: maxSide * 1.34) else { return nil }
+        let image = UIImage(cgImage: cg)
+        cache.setObject(image, forKey: id as NSString, cost: cg.bytesPerRow * cg.height)
+        return image
+    }
+}
+
+/// A photo kept in the family's data, shown without ever blocking the screen: drawn at once if it is
+/// already decoded, otherwise the placeholder shows and the photo fades in when it is ready.
+struct StoredPhoto<Placeholder: View>: View {
+    let data: Data?
+    let key: String
+    let maxSide: CGFloat
+    @ViewBuilder var placeholder: () -> Placeholder
+
+    @State private var loaded: (id: String, image: UIImage)?
+
+    var body: some View {
+        let id = ImageTools.cacheID(data, key: key, maxSide: maxSide)
+        // While a new size or version loads, the picture already on screen stays.
+        let image = ImageTools.cached(id) ?? loaded?.image
+        ZStack {
+            if data != nil, let image {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .transition(.opacity)
+            } else {
+                placeholder()
+            }
+        }
+        .task(id: id) {
+            guard let data, loaded?.id != id else { return }
+            if let hit = ImageTools.cached(id) { loaded = (id, hit); return }
+            guard let ready = await ImageTools.loadThumbnail(for: data, key: key, maxSide: maxSide), !Task.isCancelled else { return }
+            if loaded == nil {
+                withAnimation(.easeOut(duration: 0.18)) { loaded = (id, ready) }
+            } else {
+                loaded = (id, ready)
+            }
+        }
     }
 }
 

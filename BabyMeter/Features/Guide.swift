@@ -24,7 +24,6 @@ struct GuideView: View {
                             if !items.isEmpty {
                                 section(title: topic.title.text, icon: topic.icon, articles: items)
                                     .reveal(3 + index)
-                                    .scrollDepth()
                             }
                         }
                         NavigationLink { SourcesView() } label: {

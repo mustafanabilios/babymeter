@@ -13,11 +13,11 @@ struct BabyAge: Equatable {
         self.now = now
     }
 
-    private static var calendar: Calendar {
+    private static let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
-        c.timeZone = .current
+        c.timeZone = .autoupdatingCurrent
         return c
-    }
+    }()
 
     /// Completed days since birth (0 on the birthday itself).
     var days: Int {
