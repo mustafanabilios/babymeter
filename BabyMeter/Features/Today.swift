@@ -191,7 +191,7 @@ struct TodayView: View {
                         .contentTransition(.numericText())
                     Text(headline.unit).font(.headline)
                     if let detail = headline.detail {
-                        Text("· \(detail)").font(.headline).opacity(0.85)
+                        Text(L10n.isArabic ? "\u{200F}· \(detail)" : "· \(detail)").font(.headline).opacity(0.85)
                     }
                 }
                 .foregroundStyle(hasPhoto ? .white : Palette.ink)

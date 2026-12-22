@@ -61,17 +61,13 @@ struct FilmPane: View {
     @State private var centred: FilmStyle? = .cinema
     @State private var loaded = false
 
-    private var cardWidth: CGFloat { min(320, max(200, width * 0.64)) }
+    private var cardWidth: CGFloat { min(300, max(180, width * 0.53)) }
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 6) {
             if loaded, picks.count < FilmMaterial.least {
                 empty
             } else {
-                SectionHeader(title: baby.filmTitle,
-                              subtitle: tr("Your photos as a short film, in time with music", "صوركم في فيلم قصير على إيقاع الموسيقى"))
-                    .padding(.horizontal, Metrics.pad)
-                    .readableWidth()
                 covers
                 VStack(spacing: 12) {
                     Button { open(centred ?? .cinema) } label: {
@@ -105,7 +101,7 @@ struct FilmPane: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.vertical, 18)
+            .padding(.bottom, 10)
         }
         .contentMargins(.horizontal, max(Metrics.pad, (width - cardWidth) / 2), for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
@@ -115,7 +111,21 @@ struct FilmPane: View {
     }
 
     private func cover(_ style: FilmStyle) -> some View {
-        ZStack(alignment: .bottomLeading) {
+        VStack(spacing: 12) {
+            screen(style)
+            VStack(spacing: 1) {
+                Text(style.title).font(.serif(.headline, weight: .bold)).foregroundStyle(Palette.ink)
+                Text(style.line).font(.caption).foregroundStyle(Palette.inkSoft).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .frame(width: cardWidth)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(style.title)
+        .accessibilityHint(style.line)
+    }
+
+    private func screen(_ style: FilmStyle) -> some View {
+        ZStack {
             if picks.isEmpty {
                 Palette.sunken
             } else {
@@ -132,21 +142,7 @@ struct FilmPane: View {
                 .background(.black.opacity(0.34), in: Circle())
                 .overlay(Circle().strokeBorder(.white.opacity(0.55), lineWidth: 1))
         }
-        .overlay(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(style.title).font(.serif(.headline, weight: .bold))
-                Text(style.line).font(.caption2).opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.black.opacity(0.42), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .padding(12)
-        }
-        .softShadow(cornerRadius: 30, opacity: 0.12, radius: 20, y: 10)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(style.title)
-        .accessibilityHint(style.line)
+        .softShadow(cornerRadius: 30, opacity: 0.12, radius: 16, y: 8)
     }
 
     private var empty: some View {

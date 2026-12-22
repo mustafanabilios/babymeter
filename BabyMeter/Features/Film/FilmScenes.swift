@@ -135,7 +135,18 @@ final class CinemaScene: FilmScene {
         let wide = Double(max(0, picture.aspect - 0.75))
         let travel = min(330, 40 + wide * 420) * (shot.index % 2 == 0 ? 1 : -1)
         let pan = CGPoint(x: travel * (0.5 - life), y: 26 * (life - 0.5))
-        var image = c.fill(picture, page, zoom: push, pan: pan, eyeLine: 0.4)
+        var image: CIImage
+        if isWide(picture), let soft = s.softPicture(shot) {
+            // A wide photo, or two faces side by side: show all of it, floating over its own blur.
+            let height = min(H * 0.62, W / picture.aspect * 1.16)
+            let rect = CGRect(x: 0, y: H * 0.45 - height / 2, width: W, height: height)
+            let back = c.turn(c.place(soft, page), 0, about: CGPoint(x: W / 2, y: H / 2), scale: 1.05 + 0.08 * life).cropped(to: c.bounds)
+            let slide = CGPoint(x: travel * 0.3 * (0.5 - life), y: 0)
+            let front = c.fill(picture, rect, zoom: 1.0 + 0.07 * life, pan: slide, eyeLine: 0.5).inside(c.place(FilmArt.feather, rect))
+            image = front.composited(over: back)
+        } else {
+            image = c.fill(picture, page, zoom: push, pan: pan, eyeLine: 0.4)
+        }
         let burn = (1 - a) * 0.9
         if burn > 0.02 { image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: burn]) }
         c.add(image.faded(a))
@@ -143,6 +154,13 @@ final class CinemaScene: FilmScene {
             c.add(c.turn(c.place(soft, page), 0, about: CGPoint(x: W / 2, y: H / 2), scale: 1.12).cropped(to: c.bounds).faded(ending))
             c.add(CIImage(color: CIColor(red: 0.03, green: 0.02, blue: 0.015, alpha: 1)).cropped(to: c.bounds).faded(ending * 0.6))
         }
+    }
+
+    /// Would filling the tall screen lose what matters in this photo?
+    private func isWide(_ p: FilmPhoto) -> Bool {
+        let kept = (W / H) / p.aspect
+        if let faces = p.faces { return faces.width > kept * 0.86 }
+        return p.aspect > 1.1
     }
 
     private func leaks(_ t: Double) {
@@ -168,10 +186,10 @@ final class CinemaScene: FilmScene {
             FilmCanvas.dot(FilmArt.warmGlow, p, d.r, (0.14 + 0.16 * sin(t * 1.3 + d.p)) * (1 - gone) * Ease.smooth(t / 2))
         }
         let arabic = L10n.isArabic
-        let small = s.type.set(arabic ? plan.opening : plan.opening.uppercased(), font: arabic ? FilmFont.title(50, for: plan.opening) : FilmFont.title(33, for: plan.opening),
+        let small = s.type.set(arabic ? plan.opening : plan.opening.uppercased(), font: arabic ? FilmFont.title(66, for: plan.opening) : FilmFont.title(42, for: plan.opening),
                                color: .film(0xF3DFC4), width: 860, kern: 9, lines: 2)
-        let name = s.type.set(plan.name, font: FilmFont.title(196, for: plan.name), color: .film(0xFFF6E8), width: 940, kern: 3, shadow: .film(0xFFB45E, 0.55), lines: 1)
-        let date = s.type.set(arabic ? plan.openingSub : plan.openingSub.uppercased(), font: FilmFont.title(arabic ? 42 : 29, for: plan.openingSub), color: .film(0xE7CFAE), width: 860, kern: 7, lines: 1)
+        let name = s.type.set(plan.name, font: FilmFont.title(256, for: plan.name), color: .film(0xFFF6E8), width: 940, kern: 3, shadow: .film(0xFFB45E, 0.55), lines: 1)
+        let date = s.type.set(arabic ? plan.openingSub : plan.openingSub.uppercased(), font: FilmFont.title(arabic ? 54 : 38, for: plan.openingSub), color: .film(0xE7CFAE), width: 860, kern: 7, lines: 1)
         let top = H * 0.5 - (name.size.height + small.size.height + 60) / 2 - 20
         FilmCanvas.write(small, x: W / 2, y: top, t - 1.0, each: 0.2, move: .focus, gone: gone)
         FilmCanvas.write(name, x: W / 2, y: top + small.size.height + 14, t - 1.7, each: 0.2, move: .focus, gone: gone)
@@ -195,12 +213,12 @@ final class CinemaScene: FilmScene {
         let rtl = L10n.isArabic
         let edge: CGFloat = 92
         let main = title.isEmpty ? age : title
-        let big = s.type.set(main, font: FilmFont.title(title.isEmpty ? 62 : 82, for: main), color: .film(0xFFF8EE), width: 860, leading: true, shadow: .film(0x000000, 0.45), lines: 2, spacing: 0.98)
+        let big = s.type.set(main, font: FilmFont.title(title.isEmpty ? 74 : 112, for: main), color: .film(0xFFF8EE), width: 860, leading: true, shadow: .film(0x000000, 0.45), lines: 2, spacing: 0.98)
         let y = H - bar - 96 - big.size.height
         let mainX = FilmType.isArabic(main) ? W - edge : edge
         FilmCanvas.write(big, x: mainX, y: y, local, each: 0.1, move: .rise, gone: gone)
         if !title.isEmpty, !age.isEmpty {
-            let small = s.type.set(rtl ? age : age.uppercased(), font: FilmFont.title(rtl ? 44 : 30, for: age), color: .film(0xF4C48C), width: 860, kern: 6, leading: true, shadow: .film(0x000000, 0.5), lines: 1)
+            let small = s.type.set(rtl ? age : age.uppercased(), font: FilmFont.title(rtl ? 56 : 38, for: age), color: .film(0xF4C48C), width: 860, kern: 6, leading: true, shadow: .film(0x000000, 0.5), lines: 1)
             FilmCanvas.write(small, x: FilmType.isArabic(age) ? W - edge : edge, y: y - small.size.height - 14, local - 0.15, each: 0.05, move: .rise, gone: gone)
         }
         let length = 120 * Ease.inOut((local - 0.2) / 0.9)
@@ -217,7 +235,7 @@ final class CinemaScene: FilmScene {
             let p = CGPoint(x: (d.x + 0.03 * sin(t * 0.4 + d.p)) * W, y: (y < 0 ? y + 1 : y) * H)
             FilmCanvas.dot(FilmArt.warmGlow, p, d.r, (0.14 + 0.14 * sin(t * 1.3 + d.p)) * Ease.smooth(local / 2))
         }
-        let words = s.type.set(plan.closing, font: FilmFont.title(92, for: plan.closing), color: .film(0xFFF6E8), width: 850, shadow: .film(0xFFB45E, 0.5), lines: 4, spacing: 1.05)
+        let words = s.type.set(plan.closing, font: FilmFont.title(116, for: plan.closing), color: .film(0xFFF6E8), width: 900, shadow: .film(0xFFB45E, 0.5), lines: 4, spacing: 1.05)
         let y = H * 0.47 - words.size.height / 2
         FilmCanvas.write(words, x: W / 2, y: y, local - 0.5, each: 0.16, move: .focus)
         rule(ctx, W / 2, y + words.size.height + 44, 130 * Ease.inOut((local - 1.4) / 1.2), 1)
@@ -229,7 +247,7 @@ final class CinemaScene: FilmScene {
 enum FilmMark {
     static func draw(_ s: FilmStage, t: Double, y: CGFloat, color: UIColor) {
         guard let mark = s.plan.mark, t > 0 else { return }
-        let text = s.type.set(tr("Made with \(mark)", "صُنع في \(mark)"), font: FilmFont.round(34, .medium), color: color, width: 700, lines: 1)
+        let text = s.type.set(tr("Made with \(mark)", "صُنع في \(mark)"), font: FilmFont.round(38, .medium), color: color, width: 700, lines: 1)
         FilmCanvas.write(text, x: W / 2, y: y, t, each: 0, move: .rise)
     }
 }
@@ -263,18 +281,18 @@ final class StoryScene: FilmScene {
     init(_ stage: FilmStage) {
         s = stage
         var dice = FilmDice(23)
-        var y: CGFloat = 1900
+        var y: CGFloat = 2350
         for shot in stage.plan.shots {
             let aspect = stage.photos.aspect(shot.pick)
             let size: CGSize = aspect < 0.9 ? CGSize(width: 830, height: 1080) : aspect < 1.15 ? CGSize(width: 880, height: 900) : CGSize(width: 940, height: 720)
             let hasTitle = !shot.pick.title.isEmpty
-            let words: CGFloat = hasTitle ? 330 : shot.showsAge ? 150 : 0
+            let words: CGFloat = hasTitle ? 380 : shot.showsAge ? 170 : 0
             let side: CGFloat = shot.index % 2 == 0 ? -1 : 1
             let center = CGPoint(x: W / 2, y: y)
             let rect = CGRect(x: W / 2 + side * 22 - size.width / 2, y: y - (size.height + words) / 2, width: size.width, height: size.height)
             var doodles: [(line: FilmLine, at: CGPoint, size: CGFloat, turn: Double, color: UInt32)] = []
             let spots = [CGPoint(x: side > 0 ? 150 : W - 150, y: rect.minY - 90), CGPoint(x: side > 0 ? W - 120 : 120, y: rect.minY - 30),
-                         CGPoint(x: side > 0 ? 110 : W - 110, y: rect.maxY + (words > 0 ? words * 0.62 : 90))]
+                         CGPoint(x: side > 0 ? 120 : W - 120, y: rect.maxY + (words > 0 ? words * 0.55 : 90))]
             for (i, spot) in spots.enumerated() {
                 let k = (shot.index * 3 + i * 2 + dice.pick(2)) % FilmDoodle.lines.count
                 doodles.append((FilmDoodle.lines[k], spot, CGFloat(dice.roll(88, 138)), dice.roll(-0.3, 0.3), Self.pens[(shot.index + i) % 5]))
@@ -288,35 +306,58 @@ final class StoryScene: FilmScene {
         makeThread()
     }
 
-    /// Title → first photo → … → the heart at the end, each with a loop or a small heart on the way.
+    /// Title → first photo → … → the heart at the end, with a loop on the way. It leaves each photo by the side
+    /// that has no doodle and goes around the words.
     private func makeThread() {
-        var from = CGPoint(x: W / 2 + 210, y: H * 0.155)
         for i in 0...spreads.count {
-            let last = i == spreads.count
-            let to: CGPoint = last ? CGPoint(x: endCenter.x, y: endCenter.y - 250)
-                : CGPoint(x: spreads[i].rect.midX + (i % 2 == 0 ? -190 : 190), y: spreads[i].rect.minY + 30)
-            let dir: CGFloat = i % 2 == 0 ? 1 : -1
-            var pts: [CGPoint] = []
-            for n in 0...150 {
-                let k = Double(n) / 150
-                // The pen pauses half-way to draw its flourish.
-                let along = k < 0.36 ? Ease.smooth(k / 0.36) * 0.5 : k < 0.64 ? 0.5 : 0.5 + Ease.smooth((k - 0.64) / 0.36) * 0.5
-                let w = Ease.clamp((k - 0.36) / 0.28)
-                var p = CGPoint(x: from.x + (to.x - from.x) * CGFloat(Ease.smooth(along)) + dir * 120 * CGFloat(sin(along * .pi)),
-                                y: from.y + (to.y - from.y) * CGFloat(along))
-                if i % 2 == 1 {
-                    let h = FilmDoodle.heartPoint(w), z = FilmDoodle.heartPoint(0)
-                    p.x += (h.x - z.x) * 62
-                    p.y += (h.y - z.y) * 62
-                } else {
-                    p.x += CGFloat(sin(w * 2 * .pi)) * 58 * dir
-                    p.y += CGFloat(1 - cos(w * 2 * .pi)) * -52
-                }
-                pts.append(p)
+            let dir: Double = i % 2 == 0 ? 1 : -1
+            var stops: [CGPoint]
+            if i == 0 {
+                stops = [CGPoint(x: 540, y: 1130), CGPoint(x: 500, y: 1210)]
+            } else {
+                let r = spreads[i - 1].rect
+                // Doodles sit on the left when the photo leans right (odd pages), so the thread takes the other side.
+                let right = (i - 1) % 2 == 1
+                let foot = Double(spreads[i - 1].center.y * 2 - r.minY)
+                stops = [CGPoint(x: right ? 900 : 180, y: Double(r.maxY) - 40), CGPoint(x: right ? 990 : 90, y: Double(r.maxY) + 130),
+                         CGPoint(x: right ? 900 : 180, y: foot + 60)]
             }
-            thread.append(FilmLine([pts]))
-            if !last { from = CGPoint(x: spreads[i].rect.midX + (i % 2 == 0 ? 170 : -170), y: spreads[i].rect.maxY - 30) }
+            let end = i == spreads.count ? CGPoint(x: Double(endCenter.x), y: Double(endCenter.y) - 250)
+                : CGPoint(x: Double(spreads[i].rect.midX) + dir * 190, y: Double(spreads[i].rect.minY) + 30)
+            let last = stops[stops.count - 1]
+            let middle = CGPoint(x: 540 - dir * 60, y: (last.y + end.y) / 2)
+            let head = Self.curve(stops + [middle], then: end)
+            let tail = Self.curve([middle, end], after: last)
+            // A loop where the pen crosses the open page, tangent to the way it was going.
+            let turn: [CGPoint] = (1...44).map { n in
+                let a = Double(n) / 44 * 2 * Double.pi
+                return CGPoint(x: middle.x + dir * 66 * (1 - cos(a)), y: middle.y + 66 * sin(a))
+            }
+            thread.append(FilmLine([head + turn + tail]))
         }
+    }
+
+    /// A smooth line through these points.
+    private static func curve(_ p: [CGPoint], after: CGPoint? = nil, then: CGPoint? = nil) -> [CGPoint] {
+        var out: [CGPoint] = []
+        for i in 0..<(p.count - 1) {
+            let a = i > 0 ? p[i - 1] : after ?? p[i]
+            let d = i + 2 < p.count ? p[i + 2] : then ?? p[i + 1]
+            for n in 0..<36 { out.append(blend(a, p[i], p[i + 1], d, Double(n) / 36)) }
+        }
+        if let end = p.last { out.append(end) }
+        return out
+    }
+
+    private static func blend(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint, _ k: Double) -> CGPoint {
+        let k2 = k * k, k3 = k2 * k
+        let wa: Double = (-k3 + 2 * k2 - k) / 2
+        let wb: Double = (3 * k3 - 5 * k2 + 2) / 2
+        let wc: Double = (-3 * k3 + 4 * k2 + k) / 2
+        let wd: Double = (k3 - k2) / 2
+        let x: Double = a.x * wa + b.x * wb + c.x * wc + d.x * wd
+        let y: Double = a.y * wa + b.y * wb + c.y * wc + d.y * wd
+        return CGPoint(x: x, y: y)
     }
 
     private func camera(_ t: Double) -> CGPoint {
@@ -414,20 +455,20 @@ final class StoryScene: FilmScene {
             y += 92
         }
         if !title.isEmpty {
-            let text = s.type.set(title, font: FilmFont.round(78, .bold), color: .film(Self.ink), width: 900, lines: 2, spacing: 0.84)
+            let text = s.type.set(title, font: FilmFont.round(98, .bold), color: .film(Self.ink), width: 700, lines: 2, spacing: 0.84)
             FilmCanvas.write(text, x: W / 2, y: y, local - 0.55, each: 0.11)
             y += text.size.height + 2
         }
         if !age.isEmpty {
-            let text = s.type.set(age, font: FilmFont.round(title.isEmpty ? 58 : 44, .medium), color: .film(title.isEmpty ? Self.ink : 0x7B6F78), width: 900, lines: 1)
+            let text = s.type.set(age, font: FilmFont.round(title.isEmpty ? 64 : 54, .medium), color: .film(title.isEmpty ? Self.ink : 0x7B6F78), width: 900, lines: 1)
             FilmCanvas.write(text, x: W / 2, y: y, local - 0.8, each: 0.06)
         }
     }
 
     private func title(_ ctx: CGContext, _ t: Double, _ origin: CGPoint) {
-        let small = s.type.set(plan.opening, font: FilmFont.round(56, .medium), color: .film(0x7B6F78), width: 860, lines: 2, spacing: 0.9)
-        let name = s.type.set(plan.name, font: FilmFont.round(214, .bold), color: .film(Self.clay), width: 960, lines: 1, spacing: 0.86)
-        let born = s.type.set(plan.openingSub, font: FilmFont.round(44, .medium), color: .film(Self.ink), width: 860, lines: 1)
+        let small = s.type.set(plan.opening, font: FilmFont.round(66, .medium), color: .film(0x7B6F78), width: 860, lines: 2, spacing: 0.9)
+        let name = s.type.set(plan.name, font: FilmFont.round(250, .bold), color: .film(Self.clay), width: 960, lines: 1, spacing: 0.86)
+        let born = s.type.set(plan.openingSub, font: FilmFont.round(56, .medium), color: .film(Self.ink), width: 860, lines: 1)
         let mid = H / 2 * 0.62 + 160 - origin.y
         let top = mid - (small.size.height + name.size.height + born.size.height) / 2
         FilmCanvas.write(small, x: W / 2, y: top, t - 0.4, each: 0.16)
@@ -460,7 +501,7 @@ final class StoryScene: FilmScene {
             FilmLine([pts]).stroke(ctx, k, color: .film(Self.clay), width: 9)
             ctx.restoreGState()
         }
-        let words = s.type.set(plan.closing, font: FilmFont.round(86, .bold), color: .film(Self.ink), width: 580, lines: 4, spacing: 0.86)
+        let words = s.type.set(plan.closing, font: FilmFont.round(98, .bold), color: .film(Self.ink), width: 600, lines: 4, spacing: 0.86)
         FilmCanvas.write(words, x: W / 2, y: c0.y - 20 - words.size.height / 2, local - 0.9, each: 0.15)
         FilmMark.draw(s, t: local - 2.1, y: c0.y + 640, color: .film(0x8E8590))
     }
@@ -587,9 +628,9 @@ final class NightScene: FilmScene {
     }
 
     private func window(_ shot: FilmShot, _ t: Double) {
-        let inT = (t - shot.start + 0.45) / 1.35, outT = (t - shot.end + 0.45) / 1.15
+        let inT = (t - shot.start + 0.12) / 1.2, outT = (t - shot.end + 0.62) / 0.78
         guard inT > 0, outT < 1, let picture = s.picture(shot, t) else { return }
-        let a = Ease.smooth(inT * 1.5) * (1 - Ease.smooth(outT * 1.25))
+        let a = Ease.smooth(inT * 2.6) * (1 - Ease.smooth(outT * 1.1))
         guard a > 0.003 else { return }
         let still = s.photos.aspect(shot.pick)
         let r = frame(still)
@@ -638,21 +679,21 @@ final class NightScene: FilmScene {
         let title = shot.pick.title, age = s.ageText(shot)
         var y = r.maxY + 62
         if !title.isEmpty {
-            let text = s.type.set(title, font: FilmFont.round(76, .semibold), color: .film(0xFFF4DF), width: 940, shadow: .film(0x0B1030, 0.6), lines: 2, spacing: 0.84)
+            let text = s.type.set(title, font: FilmFont.round(98, .semibold), color: .film(0xFFF4DF), width: 940, shadow: .film(0x0B1030, 0.6), lines: 2, spacing: 0.84)
             FilmCanvas.write(text, x: W / 2, y: y, local - 0.2, each: 0.12, move: .focus, gone: gone)
             y += text.size.height
         }
         if !age.isEmpty {
-            let text = s.type.set(age, font: FilmFont.round(title.isEmpty ? 56 : 44, .medium), color: .film(0xF2CF7A), width: 940, lines: 1)
+            let text = s.type.set(age, font: FilmFont.round(title.isEmpty ? 64 : 56, .medium), color: .film(0xF2CF7A), width: 940, lines: 1)
             FilmCanvas.write(text, x: W / 2, y: y, local - 0.4, each: 0.07, move: .focus, gone: gone)
         }
     }
 
     private func title(_ ctx: CGContext, _ t: Double) {
         let gone = Ease.smooth((t - plan.bodyStart + 0.8) / 0.7)
-        let small = s.type.set(plan.opening, font: FilmFont.round(56, .medium), color: .film(0xD9D3F2), width: 860, lines: 2, spacing: 0.9)
-        let name = s.type.set(plan.name, font: FilmFont.round(206, .bold), color: .film(0xFFEFCF), width: 960, shadow: .film(0xFFC98A, 0.75), lines: 1, spacing: 0.88)
-        let born = s.type.set(plan.openingSub, font: FilmFont.round(44, .medium), color: .film(0xF2CF7A), width: 860, lines: 1)
+        let small = s.type.set(plan.opening, font: FilmFont.round(66, .medium), color: .film(0xD9D3F2), width: 860, lines: 2, spacing: 0.9)
+        let name = s.type.set(plan.name, font: FilmFont.round(244, .bold), color: .film(0xFFEFCF), width: 960, shadow: .film(0xFFC98A, 0.75), lines: 1, spacing: 0.88)
+        let born = s.type.set(plan.openingSub, font: FilmFont.round(56, .medium), color: .film(0xF2CF7A), width: 860, lines: 1)
         let y = H * 0.47
         FilmCanvas.write(small, x: W / 2, y: y, t - 1.1, each: 0.18, move: .focus, gone: gone)
         FilmCanvas.write(name, x: W / 2, y: y + small.size.height - 6, t - 1.9, each: 0.2, move: .focus, gone: gone)
@@ -683,7 +724,7 @@ final class NightScene: FilmScene {
             ctx.addLines(between: points + [first])
             ctx.strokePath()
         }
-        let words = s.type.set(plan.closing, font: FilmFont.round(74, .semibold), color: .film(0xFFF4DF), width: 520, lines: 4, spacing: 0.88)
+        let words = s.type.set(plan.closing, font: FilmFont.round(84, .semibold), color: .film(0xFFF4DF), width: 560, lines: 4, spacing: 0.88)
         FilmCanvas.write(words, x: W / 2, y: mid.y - 40 - words.size.height / 2, local - 1.0, each: 0.17, move: .focus)
         FilmMark.draw(s, t: local - 2.4, y: H - 190, color: .film(0xAEB4CF))
     }
@@ -754,7 +795,7 @@ final class JoyScene: FilmScene {
                 ground(ctx, Self.grounds[(i + 1) % Self.grounds.count], spot, Ease.out((t - from) / 0.42), t)
             }
             if t > ending { ground(ctx, 0xF4785B, CGPoint(x: W / 2, y: H / 2), Ease.out((t - ending) / 0.5), t) }
-            if t < plan.bodyStart + 0.4 { shapes(ctx, t, 0, Ease.smooth((t - plan.bodyStart + 0.35) / 0.3)) }
+            if t < plan.bodyStart + 0.4 { shapes(ctx, t, 0, Ease.smooth((t - plan.bodyStart + 0.42) / 0.28)) }
             for (i, g) in groups.enumerated() where t > g[0].start - 0.1 && t < (g.last?.end ?? 0) + 0.12 {
                 shapes(ctx, t - g[0].start, i + 1, 0)
             }
@@ -856,7 +897,7 @@ final class JoyScene: FilmScene {
         let scale = (0.35 + 0.65 * k) * pulse(t, 0.014)
         let move = CGSize(width: side * out * 1300, height: (1 - min(1, k)) * -240)
         func pose(_ image: CIImage) -> CIImage { c.turn(image, tilt, about: mid, scale: scale, moved: move) }
-        let a = Ease.smooth(local / 0.12)
+        let a = Ease.smooth(local / 0.05)
         c.add(pose(c.shadow(r.insetBy(dx: -24, dy: -24), 0.34)).faded(a))
         c.add(pose(c.rounded(r.insetBy(dx: -24, dy: -24), 82)).faded(a))
         let photo = c.fill(picture, r, zoom: 1.02 + 0.06 * Ease.clamp(local / shot.length)).inside(c.rounded(r, 60))
@@ -884,7 +925,7 @@ final class JoyScene: FilmScene {
     }
 
     private func title(_ ctx: CGContext, _ t: Double) {
-        let gone = Ease.into((t - plan.bodyStart + 0.25) / 0.3)
+        let gone = Ease.into((t - plan.bodyStart + 0.42) / 0.28)
         guard gone < 1 else { return }
         let small = s.type.set(plan.opening, font: FilmFont.round(84, .bold), color: .film(Self.ink), width: 900, lines: 2, spacing: 0.84)
         let name = s.type.set(plan.name, font: FilmFont.round(270, .heavy), color: .film(0xFFFFFF), width: 980, lines: 1, spacing: 0.84)
@@ -905,7 +946,7 @@ final class JoyScene: FilmScene {
             ctx.setFillColor(UIColor.white.withAlphaComponent(1 - gone).cgColor)
             ctx.addPath(UIBezierPath(roundedRect: CGRect(x: W / 2 - w / 2, y: cy - h / 2, width: w, height: h), cornerRadius: h / 2).cgPath)
             ctx.fillPath()
-            FilmCanvas.write(born, x: W / 2, y: cy - born.size.height / 2, t - beat * 5, each: 0.03, move: .pop, gone: gone)
+            FilmCanvas.write(born, x: W / 2, y: cy - born.size.height / 2, t - beat * 5, each: 0, move: .pop, gone: gone)
         }
         ctx.restoreGState()
     }
@@ -944,7 +985,7 @@ final class JoyScene: FilmScene {
         ctx.setFillColor(UIColor.film(Self.ink, CGFloat(1 - gone)).cgColor)
         ctx.addPath(UIBezierPath(roundedRect: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h), cornerRadius: h / 2).cgPath)
         ctx.fillPath()
-        FilmCanvas.write(text, x: p.x, y: p.y - text.size.height / 2, t, each: 0.03, move: .pop, gone: gone)
+        FilmCanvas.write(text, x: p.x, y: p.y - text.size.height / 2, t, each: 0, move: .pop, gone: gone)
     }
 
     /// The favourites come back one by one around the last words.
@@ -995,6 +1036,6 @@ final class JoyScene: FilmScene {
             }
             ctx.restoreGState()
         }
-        FilmMark.draw(s, t: local - 1.6, y: H - 92, color: .film(0xFFFFFF, 0.9))
+        FilmMark.draw(s, t: local - 1.6, y: H / 2 + words.size.height / 2 + 40, color: .film(0xFFFFFF, 0.9))
     }
 }

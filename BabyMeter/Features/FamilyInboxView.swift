@@ -15,6 +15,8 @@ struct InboxBell: View {
                 .foregroundStyle(inbox.unread > 0 ? Palette.clay : Palette.ink)
                 .symbolEffect(.bounce, value: inbox.unread)
                 .contentTransition(.symbolEffect(.replace))
+                // The toolbar clips to its glass, so the badge stays inside the button's own frame.
+                .frame(width: 34, height: 34)
                 .overlay(alignment: .topTrailing) {
                     if inbox.unread > 0 {
                         Text(inbox.unread > 9 ? "9+" : "\(inbox.unread)")
@@ -23,7 +25,6 @@ struct InboxBell: View {
                             .padding(.horizontal, 4)
                             .frame(minWidth: 16, minHeight: 16)
                             .background(Color(light: 0xB8432F, dark: 0xD9553F), in: Capsule())
-                            .offset(x: 8, y: -7)
                             .transition(.scale.combined(with: .opacity))
                     }
                 }

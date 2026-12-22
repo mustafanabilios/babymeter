@@ -48,6 +48,8 @@ struct FilmPhoto {
     let size: CGSize
     /// Where the baby is, 0…1 from the top left.
     let focus: CGPoint
+    /// The box around every face, when there are any.
+    var faces: CGRect?
     var aspect: CGFloat { size.width / max(size.height, 1) }
 }
 
@@ -133,26 +135,27 @@ final class FilmPhotos: @unchecked Sendable {
             ]
             guard let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary), let flat = FilmArt.flatten(thumb) else { return nil }
             let key = "\(pick.id)-\(data.count)" as NSString
-            let focus: CGPoint
+            let faces: CGRect
             if let hit = Self.focusCache.object(forKey: key) {
-                focus = hit.cgPointValue
+                faces = hit.cgRectValue
             } else {
-                focus = Self.findBaby(in: flat)
-                Self.focusCache.setObject(NSValue(cgPoint: focus), forKey: key)
+                faces = Self.findFaces(in: flat)
+                Self.focusCache.setObject(NSValue(cgRect: faces), forKey: key)
             }
+            // A little above the centre when there is no face to look at.
+            let focus = faces.isEmpty ? CGPoint(x: 0.5, y: 0.44) : CGPoint(x: faces.midX, y: faces.midY)
             return FilmPhoto(image: CIImage(cgImage: flat, options: [.colorSpace: NSNull()]),
-                             size: CGSize(width: flat.width, height: flat.height), focus: focus)
+                             size: CGSize(width: flat.width, height: flat.height), focus: focus, faces: faces.isEmpty ? nil : faces)
         }
     }
 
-    /// The middle of the faces, or a little above the centre when there are none.
-    private static func findBaby(in image: CGImage) -> CGPoint {
+    private static func findFaces(in image: CGImage) -> CGRect {
         let request = VNDetectFaceRectanglesRequest()
         try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         let faces = (request.results ?? []).map(\.boundingBox).filter { $0.width > 0.03 }
-        guard let first = faces.first else { return CGPoint(x: 0.5, y: 0.44) }
+        guard let first = faces.first else { return .zero }
         let all = faces.reduce(first) { $0.union($1) }
-        return CGPoint(x: all.midX, y: 1 - all.midY)
+        return CGRect(x: all.minX, y: 1 - all.maxY, width: all.width, height: all.height)
     }
 }
 
@@ -283,7 +286,7 @@ enum FilmArt {
             for x in 0..<w {
                 // Noise cells of 60 px wrap at 9 × 16 cells.
                 let n = noiseTile(Double(x) / 60, Double(y) / 60)
-                let v = (n - 0.5) * 7 + dice.roll(-3.2, 3.2)
+                let v = (n - 0.5) * 2.4 + dice.roll(-3.2, 3.2)
                 let i = y * row + x * 4
                 p[i] = UInt8(max(0, min(255, 236 + v * 1.25)))
                 p[i + 1] = UInt8(max(0, min(255, 245 + v)))
@@ -293,6 +296,13 @@ enum FilmArt {
         }
         return ctx.makeImage().map(ci) ?? CIImage.empty()
     }()
+
+    /// White that melts away at the top and bottom, for a wide photo laid over its own blur.
+    static let feather: CIImage = baked(CGSize(width: 16, height: 400)) { ctx in
+        let g = CGGradient(colorsSpace: sRGB, colors: [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.cgColor, UIColor.white.cgColor,
+                                                       UIColor.white.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 0.12, 0.88, 1])
+        if let g { ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 400), options: []) }
+    }
 
     private static func noiseTile(_ x: Double, _ y: Double) -> Double {
         func h(_ i: Int, _ j: Int) -> Double {
@@ -395,7 +405,15 @@ final class FilmType {
         if kern != 0, !rtl { attributes[.kern] = kern }
         let space = (" " as NSString).size(withAttributes: attributes).width + (rtl ? 0 : kern)
         let parts = string.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
-        let sizes = parts.map { ($0 as NSString).size(withAttributes: attributes) }
+        let set: [NSAttributedString] = parts.map { part in
+            let made = NSMutableAttributedString(string: part, attributes: attributes)
+            guard rtl, font.familyName.hasPrefix("Damascus") else { return made }
+            // Damascus has no numerals; New York's sit well beside it.
+            let numerals = FilmFont.title(font.pointSize * 0.86, for: "0")
+            for (i, ch) in part.utf16.enumerated() where (48...57).contains(ch) { made.addAttribute(.font, value: numerals, range: NSRange(location: i, length: 1)) }
+            return made
+        }
+        let sizes = set.map { $0.size() }
         var rows: [[Int]] = [[]]
         var x: CGFloat = 0
         for i in parts.indices {
@@ -423,7 +441,7 @@ final class FilmType {
                 let left = rtl ? -(fromEdge + w) : fromEdge
                 let image = UIGraphicsImageRenderer(size: CGSize(width: ceil(w + pad * 2), height: ceil(h + pad * 2)), format: format).image { ctx in
                     if let shadow { ctx.cgContext.setShadow(offset: .zero, blur: font.pointSize * 0.28 * max(0.5, scale), color: shadow.cgColor) }
-                    (parts[i] as NSString).draw(at: CGPoint(x: pad, y: pad), withAttributes: attributes)
+                    set[i].draw(at: CGPoint(x: pad, y: pad))
                 }
                 words.append(.init(image: image, frame: CGRect(x: left - pad, y: CGFloat(r) * lineHeight - pad, width: image.size.width, height: image.size.height), line: r))
                 along += w + space
@@ -749,7 +767,7 @@ final class FilmCanvas {
                 frame.origin.y += CGFloat(1 - p) * text.point * 0.5
                 alpha = Ease.smooth(local / 0.45)
             case .pop:
-                let k = CGFloat(max(0.01, Ease.spring(local, response: 0.42, damping: 0.55)))
+                let k = CGFloat(max(0.01, Ease.spring(local, response: 0.38, damping: 0.72)))
                 frame = CGRect(x: frame.midX - frame.width * k / 2, y: frame.midY - frame.height * k / 2, width: frame.width * k, height: frame.height * k)
                 alpha = min(1, local * 14)
             case .focus:

@@ -119,9 +119,8 @@ struct StretchyHeader: ViewModifier {
     func body(content: Content) -> some View {
         content.visualEffect { effect, proxy in
             let pull = max(0, proxy.frame(in: .scrollView).minY)
-            return effect
-                .scaleEffect(1 + pull / 600, anchor: .bottom)
-                .offset(y: -pull * 0.35)
+            // Grows from its foot, so the photo always reaches the bottom edge of its card.
+            return effect.scaleEffect(1 + pull / 600, anchor: .bottom)
         }
     }
 }
