@@ -1,0 +1,43 @@
+name: Launch check
+on:
+  push:
+    branches: [screens]
+    paths: ['.github/workflows/launch.yml']
+permissions:
+  contents: write
+jobs:
+  launch:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [wip/crash134, wip/2.2.0]
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}' }
+      - uses: actions/checkout@v4
+        with: { ref: wip/2.2.0, path: tools }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - run: brew install xcodegen xcbeautify
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj -scheme BabyMeterBabyGrowthAndMilestoneTracker \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath build \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= DEVELOPMENT_TEAM= | xcbeautify
+      - name: Launch
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name "*.app" | head -1)
+          codesign -d --entitlements - "$APP" 2>&1 | head -30
+          bash tools/scripts/launch_check.sh "$APP" "$PWD/out"
+      - name: Keep the pictures
+        if: always()
+        run: |
+          B="launch-$(echo '${{ matrix.ref }}-${{ matrix.os }}' | tr '/' '-')"
+          cd out && git init -q -b "$B" && git config user.name bot && git config user.email bot@users.noreply.github.com
+          git add -A && git commit -q -m "Launch check [skip ci]"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$B"
