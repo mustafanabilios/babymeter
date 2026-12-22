@@ -61,10 +61,9 @@ final class SyncStatus {
 
 /// Tells each parent, right away, when the other one adds something for the baby they share.
 ///
-/// CloudKit wakes the app with a silent push when the partner's change arrives. Core Data imports it,
-/// and this class reads the import from persistent history and posts one calm local notification:
-/// "Rafeef added a moment for Osama: First steps". Nothing is sent for the parent's own changes,
-/// and nothing for babies that aren't shared.
+/// CloudKit wakes the app with a silent push when the partner's change arrives. Core Data imports it, this class
+/// reads the import from persistent history, and `FamilyInbox` works out what is new: it posts the notification,
+/// sets the number on the icon and lists it under the bell. Nothing is sent for the parent's own changes.
 final class FamilyActivity: @unchecked Sendable {
     static let shared = FamilyActivity()
 
@@ -131,135 +130,53 @@ final class FamilyActivity: @unchecked Sendable {
                   let transactions = result.result as? [NSPersistentHistoryTransaction], let last = transactions.last else { return }
             saveToken(last.token)
 
-            let ownerShares = persistence.privateStore.flatMap { try? persistence.container.fetchShares(in: $0) } ?? []
-            var items: [Item] = []
-            var insertedMoments = Set<NSManagedObjectID>()
+            var newMoments = Set<NSManagedObjectID>()
+            var imported = false
             for tx in transactions where (tx.author ?? "").contains("import") {
                 for change in tx.changes ?? [] {
-                    let entity = change.changedObjectID.entity.name ?? ""
-                    let isInsert = change.changeType == .insert
-                    let isMilestoneYes = change.changeType == .update && entity == "MilestoneCheck"
-                        && (change.updatedProperties?.contains { $0.name == "status" } ?? false)
-                    guard isInsert || isMilestoneYes else { continue }
-                    guard let object = try? context.existingObject(with: change.changedObjectID) else { continue }
-                    if entity == "Moment" { insertedMoments.insert(object.objectID) }
-                    if let item = describe(object, sharedStore: persistence.sharedStore, ownerHasShares: !ownerShares.isEmpty,
-                                           insertedMoments: insertedMoments) {
-                        items.append(item)
+                    imported = true
+                    guard change.changeType == .insert, let object = try? context.existingObject(with: change.changedObjectID) else { continue }
+                    switch object {
+                    case is Moment:
+                        newMoments.insert(object.objectID)
+                    case is GrowthEntry:
+                        FamilyArrivals.add(object)
+                    case let media as MomentMedia:
+                        // Photos of a moment that was just created arrive with it, sometimes a little later: only
+                        // photos added to an older moment are news. They came from iCloud, so someone else added
+                        // them, even when the moment itself is mine.
+                        guard let m = media.moment, !newMoments.contains(m.objectID), let id = m.uuid?.uuidString,
+                              let added = media.createdAt, let created = m.createdAt, added.timeIntervalSince(created) > 600 else { continue }
+                        FamilyMediaLog.add(moment: id)
+                    default:
+                        break
                     }
                 }
             }
-            post(items)
+            if imported { Task { @MainActor in FamilyInbox.shared.scheduleRefresh() } }
         }
     }
 
-    // MARK: Describing a change
-
-    private struct Item {
-        let baby: String
-        let author: String?
-        let text: String
-        let babyURI: String
-        /// Where tapping the notification leads: "memories", "visit" or "inbox".
-        var tab = "memories"
-    }
-
-    private func describe(_ object: NSManagedObject, sharedStore: NSPersistentStore?, ownerHasShares: Bool,
-                          insertedMoments: Set<NSManagedObjectID>) -> Item? {
-        let me = FamilyActivity.myAuthor
-        func babyOf(_ o: NSManagedObject) -> Baby? { o.value(forKey: "baby") as? Baby }
-        func by(_ o: NSManagedObject) -> String? {
-            let name = (o.value(forKey: "createdBy") as? String)?.trimmingCharacters(in: .whitespaces)
-            return name?.isEmpty == false ? name : nil
-        }
-        func isSharedBaby(_ b: Baby) -> Bool {
-            (sharedStore != nil && b.objectID.persistentStore == sharedStore) || ownerHasShares
-        }
-
-        switch object {
-        case let m as Moment:
-            guard let b = m.baby, isSharedBaby(b), let who = by(m), who != me else { return nil }
-            let note = (m.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let text = note.isEmpty
-                ? tr("\(who) added a new moment", "\(who) أضاف لحظة جديدة")
-                : tr("\(who) added a moment: \(note.prefix(70))", "\(who) أضاف لحظة: \(note.prefix(70))")
-            return Item(baby: b.displayName, author: who, text: text, babyURI: b.objectID.uriRepresentation().absoluteString)
-
-        case let media as MomentMedia:
-            // Photos of a moment that was just created arrive with it, sometimes a little later: only
-            // photos added to an older moment are news. It came from iCloud, so someone else added it,
-            // even when the moment itself is mine.
-            guard let m = media.moment, !insertedMoments.contains(m.objectID), let b = m.baby, isSharedBaby(b),
-                  let added = media.createdAt, let created = m.createdAt, added.timeIntervalSince(created) > 600 else { return nil }
-            if let id = m.uuid?.uuidString { FamilyMediaLog.add(moment: id) }
-            let isVideo = media.kind == "video"
-            let text = isVideo ? tr("A new video was added to a moment", "أُضيف فيديو جديد إلى لحظة")
-                               : tr("A new photo was added to a moment", "أُضيفت صورة جديدة إلى لحظة")
-            return Item(baby: b.displayName, author: nil, text: text, babyURI: b.objectID.uriRepresentation().absoluteString)
-
-        case let f as FirstMoment:
-            guard let b = f.baby, isSharedBaby(b), let who = by(f), who != me else { return nil }
-            let title = f.kind.flatMap(FirstsCatalog.kind(id:))?.title.text ?? tr("a first", "أول مرة")
-            return Item(baby: b.displayName, author: who, text: tr("\(who) saved \(title)", "\(who) حفظ «\(title)»"),
-                        babyURI: b.objectID.uriRepresentation().absoluteString)
-
-        case let t as ToothRecord:
-            guard let b = t.baby, isSharedBaby(b), let who = by(t), who != me else { return nil }
-            return Item(baby: b.displayName, author: who, text: tr("\(who) saved a new tooth 🦷", "\(who) سجّل سنًّا جديدًا 🦷"),
-                        babyURI: b.objectID.uriRepresentation().absoluteString)
-
-        case let g as GrowthEntry:
-            guard let b = g.baby, isSharedBaby(b), let who = by(g), who != me else { return nil }
-            return Item(baby: b.displayName, author: who, text: tr("\(who) added a new measurement", "\(who) أضاف قياسًا جديدًا"),
-                        babyURI: b.objectID.uriRepresentation().absoluteString)
-
-        case let log as CareLog:
-            // Health notes only (feeds and diapers would be too many): so the other parent knows
-            // a medicine was given, or a fever was taken, without asking.
-            guard let kind = log.healthKind, let b = log.baby, isSharedBaby(b), let who = by(log), who != me else { return nil }
-            let time = (log.start ?? .now).formatted(date: .omitted, time: .shortened)
-            let text: String
-            switch kind {
-            case .medicine: text = tr("\(who) gave \(log.healthTitle) at \(time)", "\(who) أعطى \(log.healthTitle) الساعة \(time)")
-            case .temperature: text = tr("\(who) took a temperature: \(log.healthTitle) at \(time)", "\(who) قاس الحرارة: \(log.healthTitle) الساعة \(time)")
-            case .symptom: text = tr("\(who) noted: \(log.healthTitle)", "\(who) سجّل: \(log.healthTitle)")
-            case .question: text = tr("\(who) added a question for the doctor", "\(who) أضاف سؤالًا للطبيب")
+    /// Called when iCloud wakes the app: stays awake until the change is in and the notification is out.
+    @MainActor
+    static func receive(timeout: Duration = .seconds(22)) async {
+        let done = Task { @MainActor in
+            let events = NotificationCenter.default.notifications(named: NSPersistentCloudKitContainer.eventChangedNotification,
+                                                                  object: Persistence.shared.container)
+            for await note in events {
+                guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey] as? NSPersistentCloudKitContainer.Event,
+                      event.type == .import, event.endDate != nil else { continue }
+                return
             }
-            return Item(baby: b.displayName, author: who, text: text, babyURI: b.objectID.uriRepresentation().absoluteString, tab: "visit")
-
-        case let c as MilestoneCheck:
-            guard c.status == MilestoneAnswer.yes.rawValue, let b = c.baby, isSharedBaby(b),
-                  let id = c.milestoneID, let milestone = Milestones.milestone(id: id) else { return nil }
-            return Item(baby: b.displayName, author: nil, text: tr("New milestone: \(milestone.text.text)", "مهارة جديدة: \(milestone.text.text)"),
-                        babyURI: b.objectID.uriRepresentation().absoluteString)
-
-        default:
-            return nil
         }
-    }
-
-    // MARK: Posting
-
-    private func post(_ items: [Item]) {
-        guard !items.isEmpty else { return }
-        let grouped = Dictionary(grouping: items, by: \.babyURI)
-        for (uri, list) in grouped {
-            guard let first = list.first else { continue }
-            let content = UNMutableNotificationContent()
-            content.title = first.baby
-            if list.count == 1 {
-                content.body = first.text
-            } else {
-                let who = list.compactMap(\.author).first
-                content.body = who.map { tr("\($0) added \(list.count) new things — \(first.text)", "\($0) أضاف \(list.count) أشياء جديدة — \(first.text)") }
-                    ?? tr("\(list.count) new things — \(first.text)", "\(list.count) أشياء جديدة — \(first.text)")
-            }
-            content.sound = .default
-            content.threadIdentifier = "family-\(uri)"
-            content.userInfo = ["babyURI": uri, "tab": list.count == 1 ? first.tab : "inbox"]
-            let request = UNNotificationRequest(identifier: "family-\(UUID().uuidString)", content: content, trigger: nil)
-            UNUserNotificationCenter.current().add(request)
-        }
+        let limit = Task { try? await Task.sleep(for: timeout); done.cancel() }
+        await done.value
+        limit.cancel()
+        // History, the merge into the screens' data, then the photo for the notification.
+        shared.process()
+        try? await Task.sleep(for: .seconds(1))
+        FamilyInbox.shared.refresh()
+        try? await Task.sleep(for: .seconds(1.5))
     }
 
     // MARK: Token

@@ -85,7 +85,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.superapp.babymeter
             CFBundleURLSchemes: [babymeter]
-        UIBackgroundModes: [remote-notification]
+        UIBackgroundModes: [remote-notification, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.superapp.babymeter.family]
         UIApplicationSupportsIndirectInputEvents: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

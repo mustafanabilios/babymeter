@@ -132,6 +132,8 @@ final class AppState {
     var showSettings = false
     var showDoctorVisit = false
     var showInbox = false
+    /// A family update to open as soon as the inbox appears (its notification was tapped).
+    var inboxOpen: String?
     var showBabySwitcher = false
 
     /// Bumps whenever the language changes so the whole UI re-renders.

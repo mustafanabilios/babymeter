@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The bell beside Family & settings. Its badge counts what the family added since it was last opened.
+/// The bell beside Family & settings. Its badge counts what the family added and this parent hasn't opened yet.
 struct InboxBell: View {
     @State private var inbox = FamilyInbox.shared
     let action: () -> Void
@@ -40,10 +40,12 @@ struct FamilyInboxView: View {
     @ObservedObject var baby: Baby
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @State private var inbox = FamilyInbox.shared
-    /// What was new when the page opened: stays marked while it is being read.
-    @State private var fresh: Set<String> = []
     @State private var target: SearchTarget?
+    @State private var targetBaby: Baby?
+    /// Are notifications allowed on this iPhone? nil until known.
+    @State private var allowed: Bool?
 
     private var sections: [(title: String, items: [FamilyUpdate])] {
         let cal = Calendar.current
@@ -66,6 +68,7 @@ struct FamilyInboxView: View {
                     empty
                 } else {
                     LazyVStack(alignment: .leading, spacing: 22) {
+                        if allowed == false { turnOn }
                         ForEach(sections, id: \.title) { section in
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(section.title)
@@ -75,7 +78,7 @@ struct FamilyInboxView: View {
                                 VStack(spacing: 0) {
                                     ForEach(section.items) { update in
                                         Button { open(update) } label: {
-                                            InboxRow(update: update, fresh: fresh.contains(update.id))
+                                            InboxRow(update: update, fresh: inbox.unreadIDs.contains(update.id), showsBaby: inbox.severalBabies)
                                         }
                                         .buttonStyle(InboxRowStyle())
                                         if update.id != section.items.last?.id {
@@ -97,17 +100,25 @@ struct FamilyInboxView: View {
             .screenBackground()
             .navigationTitle(tr("Family updates", "جديد العائلة"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done", "تم")) { dismiss() } } }
-            .searchDestinations($target, baby: baby)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(tr("Mark all seen", "شوهد الكل")) {
+                        Haptics.success()
+                        withAnimation(Motion.fluid) { inbox.markAllSeen() }
+                    }
+                    .disabled(inbox.unread == 0)
+                }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done", "تم")) { dismiss() } }
+            }
+            .searchDestinations($target, baby: targetBaby ?? baby)
         }
-        .onAppear {
-            fresh = inbox.unreadIDs
-            inbox.markAllSeen()
+        .task {
+            allowed = await Reminders.isAuthorized()
+            await openPending()
         }
-        .onChange(of: inbox.updates) { _, _ in
-            // Something arrived while the page is open.
-            fresh.formUnion(inbox.unreadIDs)
-            inbox.markAllSeen()
+        .onChange(of: state.inboxOpen) { _, id in if id != nil { Task { await openPending() } } }
+        .onChange(of: phase) { _, new in
+            if new == .active { Task { allowed = await Reminders.isAuthorized() } }
         }
     }
 
@@ -138,8 +149,48 @@ struct FamilyInboxView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// The update whose notification was just tapped.
+    private func openPending() async {
+        guard let id = state.inboxOpen, let update = inbox.update(id: id) else { return }
+        state.inboxOpen = nil
+        try? await Task.sleep(for: .milliseconds(450))   // let this page finish rising
+        open(update)
+    }
+
+    private var turnOn: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "bell.badge.fill").font(.title2).foregroundStyle(Palette.clay)
+            Text(tr("Get these on your iPhone the moment they're added.", "لتصلك على شاشة الآيفون فور إضافتها."))
+                .font(.subheadline)
+                .foregroundStyle(Palette.ink)
+            Spacer(minLength: 4)
+            Button(tr("Turn on", "تفعيل")) {
+                Task {
+                    if await Reminders.requestPermission() {
+                        withAnimation(Motion.fluid) { allowed = true }
+                    } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        // Declined before: iOS only lets the parent change it in Settings.
+                        await UIApplication.shared.open(url)
+                    }
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Palette.clay)
+        }
+        .card(padding: 16)
+    }
+
     private func open(_ update: FamilyUpdate) {
         Haptics.tap()
+        inbox.markSeen(update)
+        if let url = URL(string: update.baby), let context = baby.managedObjectContext,
+           let id = context.persistentStoreCoordinator?.managedObjectID(forURIRepresentation: url),
+           let its = try? context.existingObject(with: id) as? Baby {
+            targetBaby = its
+            var stays = false
+            if case .open = update.destination { stays = true }
+            if its != baby, !stays { state.selectedBabyURI = update.baby }
+        }
         switch update.destination {
         case .open(let t): target = t
         case .visit: leave { state.showDoctorVisit = true }
@@ -166,12 +217,18 @@ private struct InboxRowStyle: ButtonStyle {
 private struct InboxRow: View {
     let update: FamilyUpdate
     let fresh: Bool
+    let showsBaby: Bool
+
+    private var who: String {
+        let name = update.author.map(FamilyNames.shown) ?? tr("Family", "العائلة")
+        return showsBaby ? "\(name) · \(update.babyName)" : name
+    }
 
     var body: some View {
         HStack(spacing: 14) {
             picture
             VStack(alignment: .leading, spacing: 3) {
-                Text(update.author ?? tr("Family", "العائلة"))
+                Text(who)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(update.kind.tint)
                 Text(update.title)

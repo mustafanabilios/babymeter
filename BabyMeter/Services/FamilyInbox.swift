@@ -2,6 +2,7 @@ import CloudKit
 import CoreData
 import Observation
 import SwiftUI
+import UserNotifications
 
 // What the rest of the family added, gathered in one place.
 //
@@ -64,39 +65,49 @@ struct FamilyUpdate: Identifiable, Equatable {
     let photo: Data?
     let photoKey: String
     let destination: Destination
+    /// The baby it is about: a phone can follow more than one.
+    var baby = ""
+    var babyName = ""
+    /// The iPhone notification that stands for it. A person's day of feeds and diapers keeps one, updated quietly.
+    var noticeID: String { kind == .basics ? "family-" + id.components(separatedBy: "#")[0] : "family-" + id }
 
     static func == (a: FamilyUpdate, b: FamilyUpdate) -> Bool {
         a.id == b.id && a.title == b.title && a.detail == b.detail && a.photo?.count == b.photo?.count
     }
 }
 
+/// One list, one count. The bell, the number on the app's icon and the notifications on the iPhone all come
+/// from here, so they always agree: something stays new until the parent opens it or marks everything as seen.
 @MainActor
 @Observable
 final class FamilyInbox {
     static let shared = FamilyInbox()
 
     private(set) var updates: [FamilyUpdate] = []
-    private(set) var unread = 0
+    private(set) var unreadIDs: Set<String> = []
+    var unread: Int { unreadIDs.count }
+    /// More than one baby on this phone: each line says which one it is about.
+    private(set) var severalBabies = false
 
-    @ObservationIgnored private weak var baby: Baby?
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var badge = -1
 
     private static let days: Double = 45
     private static let limit = 120
+    private static let seenKey = "inbox.seen"
+    private static let noticedKey = "inbox.noticed"
 
-    /// Follows this baby from now on. The list refreshes itself whenever the family's data changes.
-    func follow(_ baby: Baby) {
-        self.baby = baby
-        if observer == nil {
-            observer = NotificationCenter.default.addObserver(forName: .babyMeterDataChanged, object: nil, queue: .main) { _ in
-                Task { @MainActor in FamilyInbox.shared.scheduleRefresh() }
-            }
+    /// Runs from launch, also when iCloud wakes the app in the background and no screen is built.
+    func start() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: .babyMeterDataChanged, object: nil, queue: .main) { _ in
+            Task { @MainActor in FamilyInbox.shared.scheduleRefresh() }
         }
-        refresh()
+        scheduleRefresh()
     }
 
-    private func scheduleRefresh() {
+    func scheduleRefresh() {
         pending?.cancel()
         pending = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))   // an import arrives as a burst of small changes
@@ -106,41 +117,88 @@ final class FamilyInbox {
     }
 
     func refresh() {
-        guard let baby, !baby.isDeleted, baby.managedObjectContext != nil else { updates = []; unread = 0; return }
-        let list = Self.collect(for: baby)
-        if list != updates { updates = list }
-        let key = Self.seenKey(baby)
-        let seen: Set<String>
-        if let stored = UserDefaults.standard.stringArray(forKey: key) {
-            seen = Set(stored)
-        } else {
-            // First time: what is older than two days is not news.
-            let cutoff = Date.now.addingTimeInterval(-2 * 86_400)
-            seen = Set(list.filter { $0.date < cutoff }.map(\.id))
-            UserDefaults.standard.set(Array(seen), forKey: key)
+        let request = NSFetchRequest<Baby>(entityName: "Baby")
+        let babies = ((try? Persistence.shared.viewContext.fetch(request)) ?? []).filter { !$0.isDeleted }
+        severalBabies = babies.count > 1
+
+        let defaults = UserDefaults.standard
+        let seenBefore = Set(defaults.stringArray(forKey: Self.seenKey) ?? [])
+        let noticedBefore = Set(defaults.stringArray(forKey: Self.noticedKey) ?? [])
+        var seen = seenBefore, noticed = noticedBefore
+        var list: [FamilyUpdate] = []
+        var fresh: [FamilyUpdate] = []
+        for baby in babies {
+            let uri = baby.objectID.uriRepresentation().absoluteString
+            let own = Self.collect(for: baby).map { u in
+                var v = u
+                v.baby = uri
+                v.babyName = baby.displayName
+                return v
+            }
+            // When a baby first appears on this phone (an update of the app, or joining a family), its past isn't news.
+            let key = "inbox.since." + (baby.uuid?.uuidString ?? uri)
+            let since: Date
+            if let known = defaults.object(forKey: key) as? Date { since = known } else {
+                since = .now
+                defaults.set(since, forKey: key)
+            }
+            for u in own {
+                if u.date < since.addingTimeInterval(-2 * 86_400) { seen.insert(u.id) }
+                if u.date < since { noticed.insert(u.id) } else if !seen.contains(u.id), !noticed.contains(u.id) { fresh.append(u) }
+            }
+            list += own
         }
-        let count = list.filter { !seen.contains($0.id) }.count
-        if count != unread { unread = count }
+        list.sort { $0.date > $1.date }
+        if list != updates { updates = list }
+
+        let ids = Set(list.map(\.id))
+        noticed.formUnion(fresh.map(\.id))
+        let gone = updatesGone(from: noticed.subtracting(ids))
+        Self.remember(seen.subtracting(seenBefore), Self.seenKey)
+        Self.remember(noticed.subtracting(noticedBefore), Self.noticedKey)
+        let new = ids.subtracting(seen)
+        if new != unreadIDs { unreadIDs = new }
+        if !gone.isEmpty, !babies.isEmpty { FamilyNotices.withdraw(gone) }
+
+        FamilyNotices.post(fresh.sorted { $0.date < $1.date }, unread: unread)
+        showBadge()
     }
 
-    func isUnread(_ update: FamilyUpdate) -> Bool {
-        guard let baby else { return false }
-        return !Set(UserDefaults.standard.stringArray(forKey: Self.seenKey(baby)) ?? []).contains(update.id)
+    /// Notifications for things that were deleted since. A day's running total replaces its own notification instead.
+    private func updatesGone(from ids: Set<String>) -> [String] {
+        ids.filter { !$0.hasPrefix("basics-") }.map { "family-" + $0 }
     }
 
-    var unreadIDs: Set<String> {
-        guard let baby else { return [] }
-        let seen = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey(baby)) ?? [])
-        return Set(updates.map(\.id)).subtracting(seen)
+    func isUnread(_ update: FamilyUpdate) -> Bool { unreadIDs.contains(update.id) }
+
+    func update(id: String) -> FamilyUpdate? { updates.first { $0.id == id } }
+
+    func markSeen(_ update: FamilyUpdate) { markSeen([update]) }
+
+    func markAllSeen() { markSeen(updates) }
+
+    private func markSeen(_ list: [FamilyUpdate]) {
+        let known = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? [])
+        Self.remember(Set(list.map(\.id)).subtracting(known), Self.seenKey)
+        unreadIDs.subtract(list.map(\.id))
+        FamilyNotices.withdraw(list.map(\.noticeID))
+        // The "6 new things" notification has no line of its own: it goes with the last unread one.
+        if unreadIDs.isEmpty { FamilyNotices.withdraw([FamilyNotices.summaryID]) }
+        showBadge()
     }
 
-    func markAllSeen() {
-        guard let baby else { return }
-        UserDefaults.standard.set(updates.map(\.id), forKey: Self.seenKey(baby))
-        unread = 0
+    /// Added at the end, oldest forgotten first: far more than the list ever holds.
+    private static func remember(_ ids: Set<String>, _ key: String) {
+        guard !ids.isEmpty else { return }
+        let all = (UserDefaults.standard.stringArray(forKey: key) ?? []) + ids
+        UserDefaults.standard.set(Array(all.suffix(2_000)), forKey: key)
     }
 
-    private static func seenKey(_ baby: Baby) -> String { "inbox.seen." + (baby.uuid?.uuidString ?? baby.cacheKey) }
+    private func showBadge() {
+        guard badge != unread, !ScreenshotMode.isActive else { return }
+        badge = unread
+        UNUserNotificationCenter.current().setBadgeCount(unread)
+    }
 
     // MARK: Gathering
 
@@ -156,6 +214,8 @@ final class FamilyInbox {
         let doubtful: [NSManagedObject] = baby.momentList.filter { mine.contains(clean($0.createdBy)) && ($0.createdAt ?? $0.date ?? .distantPast) >= since }
             + baby.firstList.filter { mine.contains(clean($0.createdBy)) && ($0.createdAt ?? $0.date ?? .distantPast) >= since }
             + baby.healthList.filter { mine.contains(clean($0.createdBy)) && ($0.start ?? .distantPast) >= since }
+            + baby.toothList.filter { mine.contains(clean($0.createdBy)) }
+            + baby.growthList.filter { mine.contains(clean($0.createdBy)) }
         let foreign = FamilyOrigin.savedByOthers(doubtful, baby: baby)
         func other(_ name: String?, _ object: NSManagedObject? = nil) -> String? {
             let n = clean(name)
@@ -183,12 +243,13 @@ final class FamilyInbox {
                                     photo: f.photo, photoKey: f.cacheKey, destination: .open(.first(item.id))))
         }
         for t in baby.toothList {
-            guard let who = other(t.createdBy), let when = t.createdAt ?? t.date, when >= since else { continue }
+            guard let who = other(t.createdBy, t), let when = t.createdAt ?? t.date, when >= since else { continue }
             out.append(FamilyUpdate(id: "tooth-" + (t.uuid?.uuidString ?? t.cacheKey), kind: .tooth, author: who, date: when,
                                     title: tr("A new tooth", "سنّ جديد"), detail: at(t.date), photo: nil, photoKey: "", destination: .growth))
         }
         for g in baby.growthList {
-            guard let who = other(g.createdBy), let when = g.date, when >= since else { continue }
+            // A measurement is dated the day it was taken, which can be weeks ago: what counts here is when it arrived.
+            guard let who = other(g.createdBy, g), let when = FamilyArrivals.date(g) ?? g.date, when >= since else { continue }
             let units = AppState.shared.units
             let parts = [g.weightKg > 0 ? units.weight(g.weightKg) : "", g.lengthCm > 0 ? units.length(g.lengthCm) : ""].filter { !$0.isEmpty }
             out.append(FamilyUpdate(id: "growth-" + (g.uuid?.uuidString ?? g.cacheKey), kind: .growth, author: who, date: when,
@@ -227,7 +288,7 @@ final class FamilyInbox {
             let parts = [n(.feed) > 0 ? Count.make(n(.feed), "feed", "feeds", "رضعة واحدة", "رضعتان", "رضعات", "رضعة") : "",
                          diapers > 0 ? Count.make(diapers, "diaper", "diapers", "حفاض واحد", "حفاضان", "حفاضات", "حفاضًا") : "",
                          n(.sleep) > 0 ? Count.make(n(.sleep), "nap", "naps", "نومة واحدة", "نومتان", "نومات", "نومة") : ""].filter { !$0.isEmpty }
-            out.append(FamilyUpdate(id: "basics-\(key)-\(logs.count)", kind: .basics, author: who, date: latest,
+            out.append(FamilyUpdate(id: "basics-\(baby.uuid?.uuidString ?? baby.cacheKey)-\(key)#\(logs.count)", kind: .basics, author: who, date: latest,
                                     title: tr("The day's basics", "أساسيات اليوم"), detail: parts.joined(separator: " · "),
                                     photo: nil, photoKey: "", destination: .today))
         }
@@ -280,5 +341,116 @@ enum FamilyOrigin {
             }
         }
         return Set(objects.map(\.objectID).filter { known[$0] == true })
+    }
+}
+
+/// When this phone received a record from iCloud, for the ones that don't carry it themselves.
+enum FamilyArrivals {
+    private static let key = "inbox.arrivals"
+
+    static func add(_ object: NSManagedObject) {
+        var map = UserDefaults.standard.dictionary(forKey: key) as? [String: Date] ?? [:]
+        map[object.cacheKey] = .now
+        if map.count > 80 { for old in map.sorted(by: { $0.value < $1.value }).prefix(map.count - 80) { map[old.key] = nil } }
+        UserDefaults.standard.set(map, forKey: key)
+    }
+
+    static func date(_ object: NSManagedObject) -> Date? {
+        (UserDefaults.standard.dictionary(forKey: key) as? [String: Date])?[object.cacheKey]
+    }
+}
+
+/// What a parent is called on screen. "Mom" saved on a phone in English is «ماما» here.
+enum FamilyNames {
+    static func shown(_ name: String) -> String {
+        if ParentRole.mom.titles.contains(name) { return tr("Mom", "ماما") }
+        if ParentRole.dad.titles.contains(name) { return tr("Dad", "بابا") }
+        return name
+    }
+}
+
+// MARK: - On the iPhone
+
+/// The same updates as notifications: who, what, for which baby, with the photo.
+@MainActor
+enum FamilyNotices {
+    static let summaryID = "family-summary"
+
+    static func withdraw(_ ids: [String]) {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+    }
+
+    static func post(_ list: [FamilyUpdate], unread: Int) {
+        guard !list.isEmpty, !ScreenshotMode.isActive else { return }
+        let app = UIApplication.shared
+        var hold = UIBackgroundTaskIdentifier.invalid
+        hold = app.beginBackgroundTask { app.endBackgroundTask(hold); hold = .invalid }
+        Task { @MainActor in
+            let loud = list.filter { $0.kind != .basics }
+            if loud.count > 5 {
+                // Back online after days away: one line, not a wall of them.
+                await add(summary(loud, unread: unread), id: summaryID)
+            } else {
+                for u in loud { await add(await content(u, unread: unread), id: u.noticeID) }
+            }
+            for u in list where u.kind == .basics { await add(await content(u, unread: unread), id: u.noticeID) }
+            if hold != .invalid { app.endBackgroundTask(hold); hold = .invalid }
+        }
+    }
+
+    private static func add(_ content: UNNotificationContent, id: String) async {
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    private static func content(_ u: FamilyUpdate, unread: Int) async -> UNNotificationContent {
+        let c = UNMutableNotificationContent()
+        let who = u.author.map(FamilyNames.shown)
+        c.title = who.map { tr("New from \($0)", "جديد من \($0)") } ?? tr("New in \(u.babyName)'s family", "جديد في عائلة \(u.babyName)")
+        c.subtitle = u.babyName
+        c.body = line(u)
+        c.badge = NSNumber(value: unread)
+        c.threadIdentifier = "family-" + u.baby
+        c.userInfo = ["family": u.id, "babyURI": u.baby]
+        if u.kind == .basics {
+            // Waits in Notification Center without a sound or lighting the screen: feeds are logged day and night.
+            c.interruptionLevel = .passive
+        } else {
+            c.sound = .default
+        }
+        if let photo = u.photo {
+            let file = await Task.detached(priority: .userInitiated) { () -> URL? in
+                guard let cg = ImageTools.downscaled(photo, maxSide: 900), let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.8) else { return nil }
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("notice-\(UUID().uuidString).jpg")
+                return (try? jpeg.write(to: url)) != nil ? url : nil
+            }.value
+            if let file, let picture = try? UNNotificationAttachment(identifier: "photo", url: file) { c.attachments = [picture] }
+        }
+        return c
+    }
+
+    private static func line(_ u: FamilyUpdate) -> String {
+        let look = tr("Go and have a look!", "هيا شاهدها!")
+        func with(_ text: String) -> String { u.detail.isEmpty ? text : "\(text): \(u.detail)" }
+        switch u.kind {
+        case .first: return (u.photo == nil ? u.title : tr("\(u.title), with a photo", "\(u.title)، مع صورة")) + ". " + look
+        case .moment: return with(u.title) + "\n" + look
+        case .media: return u.title + ". " + look
+        case .tooth: return u.title + " 🦷"
+        case .temperature: return u.title
+        case .growth, .milestone, .medicine, .symptom, .question, .basics: return with(u.title)
+        }
+    }
+
+    private static func summary(_ list: [FamilyUpdate], unread: Int) -> UNNotificationContent {
+        let c = UNMutableNotificationContent()
+        let names = Array(Set(list.compactMap(\.author).map(FamilyNames.shown))).sorted()
+        let babies = Array(Set(list.map(\.babyName))).sorted()
+        c.title = babies.count == 1 ? tr("New in \(babies[0])'s family", "جديد في عائلة \(babies[0])") : tr("New in your family", "جديد في عائلتك")
+        let count = Count.make(list.count, "new thing", "new things", "إضافة جديدة", "إضافتان جديدتان", "إضافات جديدة", "إضافة جديدة")
+        c.body = names.isEmpty ? count : tr("\(count) from \(names.joined(separator: ", "))", "\(count) من \(names.joined(separator: " و"))")
+        c.sound = .default
+        c.badge = NSNumber(value: unread)
+        c.userInfo = ["family": "all"]
+        return c
     }
 }

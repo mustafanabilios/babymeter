@@ -1,4 +1,5 @@
 import SwiftUI
+import BackgroundTasks
 import Combine
 import CoreData
 import CloudKit
@@ -17,6 +18,7 @@ struct BabyMeterApp: App {
     @State private var state = AppState.shared
     @State private var store = PlusStore.shared
     private let persistence = Persistence.shared
+    @Environment(\.scenePhase) private var phase
 
     init() {
         StoryAppearance.apply()
@@ -69,6 +71,26 @@ struct BabyMeterApp: App {
                 }
             }
         }
+        .onChange(of: phase) { _, new in if new == .background { FamilyCheck.schedule() } }
+        // A safety net for days when iCloud's own wake-up doesn't come.
+        .backgroundTask(.appRefresh(FamilyCheck.id)) {
+            await FamilyCheck.schedule()
+            _ = await FamilyRefresh.run(timeout: .seconds(20))
+            await FamilyActivity.receive(timeout: .milliseconds(10))
+        }
+    }
+}
+
+/// Asks iOS for a quiet moment in the background to look for the family's additions.
+enum FamilyCheck {
+    static let id = "com.superapp.babymeter.family"
+
+    @MainActor
+    static func schedule() {
+        guard !ScreenshotMode.isActive else { return }
+        let request = BGAppRefreshTaskRequest(identifier: id)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+        try? BGTaskScheduler.shared.submit(request)
     }
 }
 
@@ -81,27 +103,41 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         application.registerForRemoteNotifications()
         UNUserNotificationCenter.current().delegate = self
         FamilyActivity.shared.start()
+        Task { @MainActor in FamilyInbox.shared.start() }
         Task { @MainActor in SyncStatus.shared.start() }
         return true
     }
 
-    // Family updates show as a banner even while the app is open.
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard application.applicationState != .active else { completionHandler(.newData); return }
+        Task { @MainActor in
+            await FamilyActivity.receive()
+            completionHandler(.newData)
+        }
     }
 
-    // Tapping a family update opens that baby where the change is (or the whole list, for several).
+    // Family updates show as a banner even while the app is open.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound, .badge]
+    }
+
+    // Tapping a family update opens the very thing it is about.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        guard let id = info["family"] as? String else { return }
         let uri = info["babyURI"] as? String
-        let tab = info["tab"] as? String
         await MainActor.run {
-            if let uri { AppState.shared.selectedBabyURI = uri }
-            switch tab {
-            case "memories": AppState.shared.selectedTab = .memories
-            case "visit": AppState.shared.showDoctorVisit = true
-            case "inbox": AppState.shared.showInbox = true
-            default: break
+            let state = AppState.shared
+            if let uri { state.selectedBabyURI = uri }
+            FamilyInbox.shared.refresh()
+            guard let update = FamilyInbox.shared.update(id: id) else { state.showInbox = true; return }
+            FamilyInbox.shared.markSeen(update)
+            switch update.destination {
+            case .open: state.inboxOpen = id; state.showInbox = true
+            case .visit: state.showDoctorVisit = true
+            case .growth: state.selectedTab = .grow
+            case .today: state.selectedTab = .today
             }
         }
     }
@@ -162,7 +198,7 @@ struct RootView: View {
                     case "studio": FilmStudio(baby: baby, startStyle: ScreenshotMode.filmStyle.flatMap(FilmStyle.init(rawValue:)) ?? .cinema)
                     case "filmtest": FilmTestView(baby: baby)
                     case "whatsnew": WhatsNewView()
-                    case "inbox": FamilyInboxView(baby: baby).task { FamilyInbox.shared.follow(baby) }
+                    case "inbox": FamilyInboxView(baby: baby).task { FamilyInbox.shared.refresh() }
                     default: MainTabs(baby: baby, babies: Array(babies))
                     }
                 } else { Palette.linen.ignoresSafeArea() }
@@ -309,7 +345,6 @@ struct MainTabs: View {
             DoctorVisitView(baby: baby)
         }
         .sheet(isPresented: $state.showInbox) { FamilyInboxView(baby: baby) }
-        .task(id: baby.objectID) { FamilyInbox.shared.follow(baby) }
         .sheet(isPresented: $showWhatsNew) { WhatsNewView() }
         .task {
             // After an update: once, when the splash has gone.
