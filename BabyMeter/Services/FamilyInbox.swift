@@ -195,7 +195,7 @@ final class FamilyInbox {
     }
 
     private func showBadge() {
-        guard badge != unread, !ScreenshotMode.isActive else { return }
+        guard badge != unread, !ScreenshotMode.isActive || ScreenshotMode.checksNotices else { return }
         badge = unread
         UNUserNotificationCenter.current().setBadgeCount(unread)
     }
@@ -381,7 +381,7 @@ enum FamilyNotices {
     }
 
     static func post(_ list: [FamilyUpdate], unread: Int) {
-        guard !list.isEmpty, !ScreenshotMode.isActive else { return }
+        guard !list.isEmpty, !ScreenshotMode.isActive || ScreenshotMode.checksNotices else { return }
         let app = UIApplication.shared
         var hold = UIBackgroundTaskIdentifier.invalid
         hold = app.beginBackgroundTask { app.endBackgroundTask(hold); hold = .invalid }

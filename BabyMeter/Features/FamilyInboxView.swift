@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// The bell beside Family & settings. Its badge counts what the family added and this parent hasn't opened yet.
 struct InboxBell: View {
@@ -300,5 +301,49 @@ enum RelativeText {
             return f
         }()
         return f.localizedString(for: date, relativeTo: .now)
+    }
+}
+
+/// Used only by the screenshot workflow: posts the sample family's updates for real, and writes down what iOS shows.
+struct NoticeCheckView: View {
+    @ObservedObject var baby: Baby
+    @State private var log = "…"
+
+    var body: some View { Text(log).font(.caption).padding().task { await run() } }
+
+    @MainActor
+    private func run() async {
+        let center = UNUserNotificationCenter.current()
+        // Provisional permission needs no tap in the Simulator.
+        let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge, .provisional])) ?? false
+        let defaults = UserDefaults.standard
+        defaults.set(Date.now.addingTimeInterval(-20 * 3600), forKey: "inbox.since." + (baby.uuid?.uuidString ?? ""))
+        defaults.removeObject(forKey: "inbox.noticed")
+        defaults.removeObject(forKey: "inbox.seen")
+        let inbox = FamilyInbox.shared
+        var text = "granted \(granted)\n"
+        func note(_ name: String) async {
+            try? await Task.sleep(for: .seconds(4))
+            let shown = await center.deliveredNotifications()
+            text += "\n== \(name): unread \(inbox.unread), on the iPhone \(shown.count)\n"
+            for n in shown {
+                let c = n.request.content
+                text += "- \(c.title) | \(c.subtitle) | \(c.body.replacingOccurrences(of: "\n", with: " / ")) | photo \(c.attachments.count) | badge \(c.badge ?? 0) | \(c.interruptionLevel.rawValue)\n"
+            }
+            log = text
+        }
+        inbox.refresh()
+        await note("after the family's additions")
+        inbox.refresh()
+        await note("refreshed again, nothing new")
+        if let first = inbox.updates.first { inbox.markSeen(first) }
+        await note("opened one")
+        if ScreenshotMode.filmStyle != "keep" {
+            inbox.markAllSeen()
+            await note("mark all seen")
+        }
+        if let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            try? text.write(to: folder.appendingPathComponent("notices.txt"), atomically: true, encoding: .utf8)
+        }
     }
 }

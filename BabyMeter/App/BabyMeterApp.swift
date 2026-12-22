@@ -196,6 +196,7 @@ struct RootView: View {
                     case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
                     case "visit": DoctorVisitView(baby: baby)
                     case "studio": FilmStudio(baby: baby, startStyle: ScreenshotMode.filmStyle.flatMap(FilmStyle.init(rawValue:)) ?? .cinema)
+                    case "notices": NoticeCheckView(baby: baby)
                     case "filmtest": FilmTestView(baby: baby)
                     case "whatsnew": WhatsNewView()
                     case "inbox": FamilyInboxView(baby: baby).task { FamilyInbox.shared.refresh() }
