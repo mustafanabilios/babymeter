@@ -427,37 +427,69 @@ struct FilmLine {
     init(_ strokes: [[CGPoint]]) { self.strokes = strokes; count = strokes.reduce(0) { $0 + $1.count } }
 
     init(_ path: CGPath, steps: Int = 14) {
+        let pen = Pen(steps: steps)
+        path.applyWithBlock { pen.take($0.pointee) }
+        self.init(pen.out)
+    }
+
+    /// Turns a path's curves into points.
+    private final class Pen {
         var out: [[CGPoint]] = []
-        var now = CGPoint.zero, first = CGPoint.zero
-        func add(_ p: CGPoint) { if out.isEmpty { out.append([]) }; out[out.count - 1].append(p) }
-        path.applyWithBlock { e in
-            let p = e.pointee.points
-            switch e.pointee.type {
-            case .moveToPoint: now = p[0]; first = now; out.append([now])
-            case .addLineToPoint:
-                let a = now
-                for i in 1...6 { let k = CGFloat(i) / 6; add(CGPoint(x: a.x + (p[0].x - a.x) * k, y: a.y + (p[0].y - a.y) * k)) }
+        private var now = CGPoint.zero, first = CGPoint.zero
+        private let steps: Int
+        init(steps: Int) { self.steps = steps }
+
+        private func add(_ p: CGPoint) {
+            if out.isEmpty { out.append([]) }
+            out[out.count - 1].append(p)
+        }
+
+        private func mix(_ points: [CGPoint], _ weights: [CGFloat]) -> CGPoint {
+            var x: CGFloat = 0, y: CGFloat = 0
+            for i in points.indices { x += points[i].x * weights[i]; y += points[i].y * weights[i] }
+            return CGPoint(x: x, y: y)
+        }
+
+        func take(_ e: CGPathElement) {
+            let p = e.points
+            switch e.type {
+            case .moveToPoint:
                 now = p[0]
+                first = now
+                out.append([now])
+            case .addLineToPoint:
+                line(to: p[0])
             case .addQuadCurveToPoint:
-                let a = now, c = p[0], b = p[1]
+                let set = [now, p[0], p[1]]
                 for i in 1...steps {
                     let k = CGFloat(i) / CGFloat(steps), m = 1 - k
-                    add(CGPoint(x: m * m * a.x + 2 * m * k * c.x + k * k * b.x, y: m * m * a.y + 2 * m * k * c.y + k * k * b.y))
+                    let w: [CGFloat] = [m * m, 2 * m * k, k * k]
+                    add(mix(set, w))
                 }
-                now = b
+                now = p[1]
             case .addCurveToPoint:
-                let a = now, c = p[0], d = p[1], b = p[2]
+                let set = [now, p[0], p[1], p[2]]
                 for i in 1...steps {
                     let k = CGFloat(i) / CGFloat(steps), m = 1 - k
-                    let w0 = m * m * m, w1 = 3 * m * m * k, w2 = 3 * m * k * k, w3 = k * k * k
-                    add(CGPoint(x: w0 * a.x + w1 * c.x + w2 * d.x + w3 * b.x, y: w0 * a.y + w1 * c.y + w2 * d.y + w3 * b.y))
+                    let a: CGFloat = m * m * m, b: CGFloat = 3 * m * m * k
+                    let c: CGFloat = 3 * m * k * k, d: CGFloat = k * k * k
+                    add(mix(set, [a, b, c, d]))
                 }
-                now = b
-            case .closeSubpath: add(first); now = first
-            @unknown default: break
+                now = p[2]
+            case .closeSubpath:
+                line(to: first)
+            @unknown default:
+                break
             }
         }
-        self.init(out)
+
+        private func line(to end: CGPoint) {
+            for i in 1...6 {
+                let k = CGFloat(i) / 6
+                add(mix([now, end], [1 - k, k]))
+            }
+            now = end
+        }
     }
 
     /// Strokes the first `progress` of the drawing and returns where the pen is.
