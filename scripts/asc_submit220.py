@@ -86,3 +86,7 @@ r = patch(f"/v1/reviewSubmissions/{SID}", {"data": {"type": "reviewSubmissions",
 print("SUBMITTED" if r else "SUBMIT FAILED", (r or {}).get("data", {}).get("attributes", {}).get("state"), flush=True)
 time.sleep(8)
 print("version state now", get(f"/v1/appStoreVersions/{VID}")["data"]["attributes"].get("appStoreState"), flush=True)
+for v in pages(f"/v1/apps/{AID}/appStoreVersions", limit="5"):
+    print("page", v["attributes"]["versionString"], v["attributes"].get("appStoreState"), flush=True)
+for x in pages(f"/v1/apps/{AID}/appStoreVersionExperimentsV2", limit="10"):
+    print("test", x["attributes"].get("name"), x["attributes"].get("state"), flush=True)
