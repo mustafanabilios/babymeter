@@ -38,6 +38,18 @@ AID = app()["id"]
 
 # 1. The version
 ver = next((v for v in pages(f"/v1/apps/{AID}/appStoreVersions", limit="20") if v["attributes"]["versionString"] == VERSION), None)
+RENAME = os.environ.get("RENAME_FROM")
+if not ver and RENAME:
+    old = next((v for v in pages(f"/v1/apps/{AID}/appStoreVersions", limit="20") if v["attributes"]["versionString"] == RENAME), None)
+    print("page", RENAME, old and old["attributes"].get("appStoreState"), flush=True)
+    if not old or old["attributes"].get("appStoreState") != "PREPARE_FOR_SUBMISSION":
+        sys.exit("that page is not open for editing: stopping")
+    r = patch(f"/v1/appStoreVersions/{old['id']}", {"data": {"type": "appStoreVersions", "id": old["id"],
+              "attributes": {"versionString": VERSION, "releaseType": "AFTER_APPROVAL"}}})
+    if not r:
+        sys.exit("could not rename the page")
+    ver = r["data"]
+    print("renamed", RENAME, "to", VERSION, flush=True)
 if not ver:
     r = post("/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
              "attributes": {"platform": "IOS", "versionString": VERSION, "releaseType": "AFTER_APPROVAL"},
@@ -87,4 +99,9 @@ if build:
 else:
     print("no processed build to attach yet", flush=True)
 
+print("release", get(f"/v1/appStoreVersions/{VID}")["data"]["attributes"].get("releaseType"), flush=True)
+for x in pages(f"/v2/apps/{AID}/appStoreVersionExperimentsV2", limit="10"):
+    print("test", x["attributes"].get("name"), x["attributes"].get("state"), flush=True)
+for b in (get(f"/v1/apps/{AID}/betaFeedbackCrashSubmissions", limit="5", sort="-createdDate") or {}).get("data", []):
+    print("crash report", b["attributes"].get("createdDate"), b["attributes"].get("osVersion"), flush=True)
 print("prepared; nothing was submitted", flush=True)
