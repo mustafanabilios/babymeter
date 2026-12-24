@@ -3,7 +3,7 @@ name: TestFlight
 # Builds redesign-v2 and uploads it to TestFlight (internal testing only; nothing is submitted for review).
 # Signing: manual, Apple Distribution certificate + App Store provisioning profiles from repo secrets.
 # Upload: altool with the App Store Connect API key.
-# Secrets: DIST_P12_B64, P12_PASSWORD, PROFILE_B64, PROFILE_WIDGET_B64, ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY
+# Secrets: DIST_P12_B64, P12_PASSWORD, PROFILE_B64, PROFILE_WIDGET_B64 (the share extension's profile is downloaded by name), ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY
 on:
   workflow_dispatch:
   push:
@@ -24,6 +24,8 @@ jobs:
       WIDGET_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3.widget
       APP_PROFILE: BabyMeter_gha
       WIDGET_PROFILE: BabyMeterWidget_gha
+      SHARE_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3.share
+      SHARE_PROFILE: BabyMeterShare_gha
     steps:
       - uses: actions/checkout@v4
 
@@ -59,7 +61,12 @@ jobs:
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
           PROFILE_B64: ${{ secrets.PROFILE_B64 }}
           PROFILE_WIDGET_B64: ${{ secrets.PROFILE_WIDGET_B64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography requests
+          "$RUNNER_TEMP/venv/bin/python" scripts/asc_share_profile.py "$RUNNER_TEMP/share.mobileprovision"
           KC="$RUNNER_TEMP/bm.keychain-db"; KCP=$(uuidgen)
           echo "$DIST_P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
           security create-keychain -p "$KCP" "$KC"
@@ -71,7 +78,7 @@ jobs:
           security find-identity -v -p codesigning "$KC"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           install_profile() {
-            echo "$1" | base64 --decode > "$2"
+            [ -n "$1" ] && echo "$1" | base64 --decode > "$2"
             UUID=$(security cms -D -i "$2" | plutil -extract UUID raw -o - -)
             NAME=$(security cms -D -i "$2" | plutil -extract Name raw -o - -)
             cp "$2" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
@@ -80,6 +87,7 @@ jobs:
           }
           install_profile "$PROFILE_B64" "$RUNNER_TEMP/app.mobileprovision"
           install_profile "$PROFILE_WIDGET_B64" "$RUNNER_TEMP/widget.mobileprovision"
+          install_profile "" "$RUNNER_TEMP/share.mobileprovision"
 
       - name: Set manual signing (CI only)
         run: |
@@ -90,7 +98,7 @@ jobs:
           from pathlib import Path
           p=Path("BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj/project.pbxproj"); t=p.read_text()
           team=os.environ["TEAM_ID"]
-          spec={os.environ["APP_BUNDLE"]+";":os.environ["APP_PROFILE"], os.environ["WIDGET_BUNDLE"]+";":os.environ["WIDGET_PROFILE"]}
+          spec={os.environ["APP_BUNDLE"]+";":os.environ["APP_PROFILE"], os.environ["WIDGET_BUNDLE"]+";":os.environ["WIDGET_PROFILE"], os.environ["SHARE_BUNDLE"]+";":os.environ["SHARE_PROFILE"]}
           out=[];i=0;n=0
           while True:
               a=t.find("buildSettings = {",i)
@@ -104,7 +112,7 @@ jobs:
                   n+=1
               out.append(t[i:a]); out.append(blk); i=b
           p.write_text("".join(out)); print("signing patched in",n,"configs")
-          assert n>=4, "expected Debug+Release for app and widget"
+          assert n>=6, "expected Debug+Release for app, widget and share extension"
           PY
 
       - name: Archive
@@ -133,6 +141,7 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>${APP_BUNDLE}</key><string>${APP_PROFILE}</string>
               <key>${WIDGET_BUNDLE}</key><string>${WIDGET_PROFILE}</string>
+              <key>${SHARE_BUNDLE}</key><string>${SHARE_PROFILE}</string>
             </dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
