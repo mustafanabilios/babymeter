@@ -94,7 +94,13 @@ enum ShareIntake {
         var missing = false
         for f in item.files {
             let url = folder.appendingPathComponent(f.name)
-            if let draft = await media(url, isVideo: f.isVideo) { drafts.append(draft) } else { missing = true }
+            var draft = await media(url, isVideo: f.isVideo)
+            if draft == nil, f.isVideo {
+                // The encoder can be busy for a moment, right after the app opens.
+                try? await Task.sleep(for: .seconds(1.5))
+                draft = await media(url, isVideo: true)
+            }
+            if let draft { drafts.append(draft) } else { missing = true }
         }
         // A file that can't be read gets three chances (low space, an interrupted encoder), then the rest goes in without it.
         if missing {
@@ -132,8 +138,13 @@ enum ShareIntake {
             let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(url.pathExtension)
             guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { return nil }
             defer { try? FileManager.default.removeItem(at: copy) }
-            guard let v = try? await VideoTools.prepare(url: copy) else { return nil }
-            return MediaDraft(kind: .video, data: v.data, still: v.poster, duration: v.duration, existing: nil)
+            do {
+                let v = try await VideoTools.prepare(url: copy)
+                return MediaDraft(kind: .video, data: v.data, still: v.poster, duration: v.duration, existing: nil)
+            } catch {
+                print("Shared video couldn't be prepared: \(error)")
+                return nil
+            }
         }
         let photo = await Task.detached(priority: .userInitiated) { () -> Data? in
             guard let raw = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }

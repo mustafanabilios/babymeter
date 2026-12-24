@@ -66,7 +66,11 @@ final class ShareTests: XCTestCase {
         app.buttons["share.save"].tap()
         sleep(5)
         app.buttons["demo.file"].tap()
-        sleep(15)
+        let changed = NSPredicate(format: "label != %@", before)
+        let filed = expectation(for: changed, evaluatedWith: app.staticTexts["demo.count"])
+        let result = XCTWaiter().wait(for: [filed], timeout: 90)
+        keep("share-video-filed")
+        print("VIDEO filed:", result == .completed)
         print("COUNTS video:", before, "->", app.staticTexts["demo.count"].label)
         XCTAssertNotEqual(before, app.staticTexts["demo.count"].label, "Nothing was filed")
     }
