@@ -1,0 +1,344 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj -scheme ShareChecks -destination id=E532DC3C-15C7-4959-93EC-4FB8FC0D4585 -derivedDataPath build
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  RevenueCat: https://github.com/RevenueCat/purchases-ios-spm @ 5.115.0
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:E532DC3C-15C7-4959-93EC-4FB8FC0D4585, OS:26.2, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:E532DC3C-15C7-4959-93EC-4FB8FC0D4585, OS:26.2, name:iPhone 17 Pro }
+2026-12-24 13:04:03.922045+0000 BabyMeterUITests-Runner[14895:47703] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-24 13:04:13.747.
+Test Suite 'BabyMeterUITests.xctest' started at 2026-12-24 13:04:13.753.
+Test Suite 'ShareTests' started at 2026-12-24 13:04:13.753.
+Test Case '-[BabyMeterUITests.ShareTests testFirst]' started.
+    t =     0.00s Start Test at 2026-12-24 13:04:13.754
+    t =     1.18s Set Up
+    t =     1.21s Open com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =     1.21s     Launch com.superapp.babymeterbabygrowthandmilestonbf0d3
+2026-12-24 13:04:16.530 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-24 13:04:16.531 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    17.26s         Setting up automation session
+    t =    19.26s         Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    22.18s Waiting 30.0s for "demo.share" Button to exist
+    t =    23.24s     Checking `Expect predicate `existsNoRetry == 1` for object "demo.share" Button`
+    t =    23.24s         Checking existence of `"demo.share" Button`
+    t =    27.41s Tap "demo.share" Button
+    t =    27.41s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    27.42s     Find the "demo.share" Button
+    t =    27.52s     Check for interrupting elements affecting "demo.share" Button
+    t =    27.82s     Synthesize event
+    t =    28.35s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    29.88s Waiting 20.0s for Any (First Match) to exist
+    t =    30.98s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    30.98s         Checking existence of `Any (First Match)`
+    t =    31.34s         Capturing element debug description
+    t =    31.90s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    31.90s         Checking existence of `Any (First Match)`
+    t =    35.60s Added attachment named 'share-sheet'
+    t =    35.81s Checking existence of `Any (First Match)`
+    t =    36.15s Tap Any (First Match)
+    t =    36.15s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    36.16s     Find the Any (First Match)
+    t =    36.32s     Check for interrupting elements affecting "shareCell" Cell
+    t =    36.52s     Synthesize event
+    t =    36.96s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    36.96s Waiting 30.0s for "share.save" Button to exist
+    t =    37.98s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    37.98s         Checking existence of `"share.save" Button`
+    t =    38.36s         Capturing element debug description
+    t =    38.97s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    38.97s         Checking existence of `"share.save" Button`
+    t =    39.37s         Capturing element debug description
+    t =    39.98s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    39.98s         Checking existence of `"share.save" Button`
+    t =    42.47s         Capturing element debug description
+    t =    42.99s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    43.00s         Checking existence of `"share.save" Button`
+    t =    47.46s Tap "share.first" Button
+    t =    47.46s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    47.48s     Find the "share.first" Button
+    t =    47.70s     Check for interrupting elements affecting "share.first" Button
+    t =    47.83s     Synthesize event
+    t =    48.17s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    49.46s Added attachment named 'share-first'
+    t =    49.73s Checking existence of `"share.first.steps" Button`
+    t =    50.00s Tap Button (First Match)
+    t =    50.00s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    50.01s     Find the Button (First Match)
+    t =    50.18s     Check for interrupting elements affecting "share.first.word" Button
+    t =    50.33s     Synthesize event
+    t =    50.64s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    52.04s Added attachment named 'share-first-chosen'
+    t =    52.37s Find the "demo.count" StaticText
+    t =    52.64s Tap "share.save" Button
+    t =    52.64s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    52.64s     Find the "share.save" Button
+    t =    52.84s     Check for interrupting elements affecting "share.save" Button
+    t =    53.02s     Synthesize event
+    t =    53.36s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    58.44s Tap "demo.file" Button
+    t =    58.44s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    58.45s     Find the "demo.file" Button
+    t =    58.49s     Check for interrupting elements affecting "demo.file" Button
+    t =    58.55s     Synthesize event
+    t =    58.87s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    63.89s Find the "demo.count" StaticText
+    t =    94.94s     Find the "demo.count" StaticText (retry 1)
+COUNTS first: moments 5 firsts 6 -> moments 5 firsts 7
+    t =    97.10s Find the "demo.count" StaticText
+    t =    97.49s Tear Down
+Test Case '-[BabyMeterUITests.ShareTests testFirst]' passed (98.040 seconds).
+Test Case '-[BabyMeterUITests.ShareTests testFreeLimit]' started.
+    t =     0.00s Start Test at 2026-12-24 13:05:51.796
+    t =     0.13s Set Up
+    t =     0.13s Open com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =     0.14s     Launch com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =     0.14s         Terminate com.superapp.babymeterbabygrowthandmilestonbf0d3:15576
+2026-12-24 13:06:02.368 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-24 13:06:02.369 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    15.07s         Setting up automation session
+    t =    18.61s         Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    20.77s Waiting 30.0s for "demo.share" Button to exist
+    t =    21.82s     Checking `Expect predicate `existsNoRetry == 1` for object "demo.share" Button`
+    t =    21.82s         Checking existence of `"demo.share" Button`
+    t =    25.91s Tap "demo.share" Button
+    t =    25.91s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    25.92s     Find the "demo.share" Button
+    t =    25.96s     Check for interrupting elements affecting "demo.share" Button
+    t =    26.00s     Synthesize event
+    t =    26.34s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    38.87s Waiting 20.0s for Any (First Match) to exist
+    t =    39.90s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    39.90s         Checking existence of `Any (First Match)`
+    t =    40.61s Added attachment named 'share-sheet'
+    t =    40.80s Checking existence of `Any (First Match)`
+    t =    40.98s Tap Any (First Match)
+    t =    40.98s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    40.99s     Find the Any (First Match)
+    t =    41.12s     Check for interrupting elements affecting "shareCell" Cell
+    t =    41.29s     Synthesize event
+    t =    41.64s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    41.76s Waiting 30.0s for "share.save" Button to exist
+    t =    42.80s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    42.80s         Checking existence of `"share.save" Button`
+    t =    42.89s         Capturing element debug description
+    t =    43.80s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    43.80s         Checking existence of `"share.save" Button`
+    t =    43.91s         Capturing element debug description
+    t =    44.82s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    44.82s         Checking existence of `"share.save" Button`
+    t =    50.07s Added attachment named 'share-free'
+    t =    50.31s Find the "share.save" Button
+    t =    50.44s Tear Down
+Test Case '-[BabyMeterUITests.ShareTests testFreeLimit]' passed (50.712 seconds).
+Test Case '-[BabyMeterUITests.ShareTests testMoment]' started.
+    t =     0.00s Start Test at 2026-12-24 13:06:42.509
+    t =     0.04s Set Up
+    t =     0.04s Open com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =     0.04s     Launch com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =     0.04s         Terminate com.superapp.babymeterbabygrowthandmilestonbf0d3:19078
+2026-12-24 13:06:49.784 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-24 13:06:49.785 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    21.68s         Setting up automation session
+    t =    24.15s         Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    25.99s Waiting 30.0s for "demo.share" Button to exist
+    t =    27.03s     Checking `Expect predicate `existsNoRetry == 1` for object "demo.share" Button`
+    t =    27.03s         Checking existence of `"demo.share" Button`
+    t =    31.11s Tap "demo.share" Button
+    t =    31.11s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    31.12s     Find the "demo.share" Button
+    t =    31.14s     Check for interrupting elements affecting "demo.share" Button
+    t =    31.18s     Synthesize event
+    t =    31.51s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    31.84s Waiting 20.0s for Any (First Match) to exist
+    t =    32.89s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    32.89s         Checking existence of `Any (First Match)`
+    t =    33.38s Added attachment named 'share-sheet'
+    t =    33.57s Checking existence of `Any (First Match)`
+    t =    33.68s Tap Any (First Match)
+    t =    33.68s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    33.68s     Find the Any (First Match)
+    t =    33.79s     Check for interrupting elements affecting "shareCell" Cell
+    t =    33.91s     Synthesize event
+    t =    34.22s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    34.24s Waiting 30.0s for "share.save" Button to exist
+    t =    35.26s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    35.26s         Checking existence of `"share.save" Button`
+    t =    35.33s         Capturing element debug description
+    t =    36.28s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    36.28s         Checking existence of `"share.save" Button`
+    t =    36.37s         Capturing element debug description
+    t =    37.25s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    37.25s         Checking existence of `"share.save" Button`
+    t =    42.57s Added attachment named 'share-moment'
+    t =    42.79s Find the "demo.count" StaticText
+    t =    43.06s Tap "share.save" Button
+    t =    43.06s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    43.06s     Find the "share.save" Button
+    t =    43.28s     Check for interrupting elements affecting "share.save" Button
+    t =    43.48s     Synthesize event
+    t =    43.84s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    45.19s Added attachment named 'share-saved'
+    t =    49.44s Tap "demo.file" Button
+    t =    49.44s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    49.44s     Find the "demo.file" Button
+    t =    49.48s     Check for interrupting elements affecting "demo.file" Button
+    t =    49.52s     Synthesize event
+    t =    49.84s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    55.01s Added attachment named 'share-filed'
+    t =    55.15s Find the "demo.count" StaticText
+COUNTS moment: moments 5 firsts 6 -> moments 6 firsts 6
+    t =    55.18s Find the "demo.count" StaticText
+    t =    55.19s Tear Down
+Test Case '-[BabyMeterUITests.ShareTests testMoment]' passed (55.437 seconds).
+Test Case '-[BabyMeterUITests.ShareTests testVideoAsFirst]' started.
+    t =     0.00s Start Test at 2026-12-24 13:07:37.946
+    t =     0.07s Set Up
+    t =     0.07s Open com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =     0.07s     Launch com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =     0.07s         Terminate com.superapp.babymeterbabygrowthandmilestonbf0d3:21407
+2026-12-24 13:07:39.114 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-24 13:07:39.114 xcodebuild[14057:45196] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     2.22s         Setting up automation session
+    t =     4.85s         Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =     6.73s Waiting 30.0s for "demo.share" Button to exist
+    t =     7.78s     Checking `Expect predicate `existsNoRetry == 1` for object "demo.share" Button`
+    t =     7.78s         Checking existence of `"demo.share" Button`
+    t =    11.85s Tap "demo.share" Button
+    t =    11.85s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    11.85s     Find the "demo.share" Button
+    t =    11.90s     Check for interrupting elements affecting "demo.share" Button
+    t =    11.92s     Synthesize event
+    t =    12.25s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    12.48s Waiting 20.0s for Any (First Match) to exist
+    t =    13.54s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    13.54s         Checking existence of `Any (First Match)`
+    t =    14.34s Added attachment named 'share-sheet'
+    t =    14.51s Checking existence of `Any (First Match)`
+    t =    14.64s Tap Any (First Match)
+    t =    14.65s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    14.65s     Find the Any (First Match)
+    t =    14.93s     Check for interrupting elements affecting "shareCell" Cell
+    t =    15.16s     Synthesize event
+    t =    15.49s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    15.49s Waiting 30.0s for "share.save" Button to exist
+    t =    16.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    16.52s         Checking existence of `"share.save" Button`
+    t =    16.59s         Capturing element debug description
+    t =    17.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    17.52s         Checking existence of `"share.save" Button`
+    t =    17.57s         Capturing element debug description
+    t =    18.52s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    18.52s         Checking existence of `"share.save" Button`
+    t =    18.57s         Capturing element debug description
+    t =    19.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    19.52s         Checking existence of `"share.save" Button`
+    t =    19.57s         Capturing element debug description
+    t =    20.52s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    20.52s         Checking existence of `"share.save" Button`
+    t =    20.57s         Capturing element debug description
+    t =    21.50s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    21.50s         Checking existence of `"share.save" Button`
+    t =    21.55s         Capturing element debug description
+    t =    22.50s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    22.50s         Checking existence of `"share.save" Button`
+    t =    22.62s         Capturing element debug description
+    t =    23.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    23.52s         Checking existence of `"share.save" Button`
+    t =    23.56s         Capturing element debug description
+    t =    24.50s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    24.50s         Checking existence of `"share.save" Button`
+    t =    24.55s         Capturing element debug description
+    t =    25.50s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    25.50s         Checking existence of `"share.save" Button`
+    t =    25.55s         Capturing element debug description
+    t =    26.58s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    26.58s         Checking existence of `"share.save" Button`
+    t =    26.66s         Capturing element debug description
+    t =    27.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    27.51s         Checking existence of `"share.save" Button`
+    t =    27.57s         Capturing element debug description
+    t =    28.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    28.52s         Checking existence of `"share.save" Button`
+    t =    28.57s         Capturing element debug description
+    t =    29.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    29.52s         Checking existence of `"share.save" Button`
+    t =    29.58s         Capturing element debug description
+    t =    30.53s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    30.53s         Checking existence of `"share.save" Button`
+    t =    30.60s         Capturing element debug description
+    t =    31.54s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    31.54s         Checking existence of `"share.save" Button`
+    t =    31.60s         Capturing element debug description
+    t =    32.53s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    32.53s         Checking existence of `"share.save" Button`
+    t =    32.63s         Capturing element debug description
+    t =    33.58s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    33.58s         Checking existence of `"share.save" Button`
+    t =    33.63s         Capturing element debug description
+    t =    34.58s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    34.58s         Checking existence of `"share.save" Button`
+    t =    34.65s         Capturing element debug description
+    t =    35.50s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    35.50s         Checking existence of `"share.save" Button`
+    t =    35.56s         Capturing element debug description
+    t =    36.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    36.51s         Checking existence of `"share.save" Button`
+    t =    36.59s         Capturing element debug description
+    t =    37.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    37.52s         Checking existence of `"share.save" Button`
+    t =    37.56s         Capturing element debug description
+    t =    38.50s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    38.50s         Checking existence of `"share.save" Button`
+    t =    38.61s         Capturing element debug description
+    t =    39.52s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    39.52s         Checking existence of `"share.save" Button`
+    t =    39.58s         Capturing element debug description
+    t =    40.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    40.52s         Checking existence of `"share.save" Button`
+    t =    40.58s         Capturing element debug description
+    t =    41.51s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    41.52s         Checking existence of `"share.save" Button`
+    t =    41.71s         Capturing element debug description
+    t =    42.54s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    42.54s         Checking existence of `"share.save" Button`
+    t =    42.62s         Capturing element debug description
+    t =    43.56s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    43.57s         Checking existence of `"share.save" Button`
+    t =    43.64s         Capturing element debug description
+    t =    44.58s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    44.58s         Checking existence of `"share.save" Button`
+    t =    44.64s         Capturing element debug description
+    t =    45.50s     Checking `Expect predicate `existsNoRetry == 1` for object "share.save" Button`
+    t =    45.50s         Checking existence of `"share.save" Button`
+    t =    45.58s         Capturing element debug description
+    t =    45.58s     Checking existence of `"share.save" Button`
+    t =    45.63s Collecting debug information to assist test failure triage
+    t =    45.63s     Requesting snapshot of accessibility hierarchy for app with pid 23986
+/Users/runner/work/babymeter/babymeter/BabyMeterUITests/ShareTests.swift:36: error: -[BabyMeterUITests.ShareTests testVideoAsFirst] : XCTAssertTrue failed - The form didn't open
+    t =    45.85s Tear Down
+Test Case '-[BabyMeterUITests.ShareTests testVideoAsFirst]' failed (46.115 seconds).
+Test Suite 'ShareTests' failed at 2026-12-24 13:08:24.061.
+	 Executed 4 tests, with 1 failure (0 unexpected) in 250.304 (250.309) seconds
+Test Suite 'BabyMeterUITests.xctest' failed at 2026-12-24 13:08:24.063.
+	 Executed 4 tests, with 1 failure (0 unexpected) in 250.304 (250.310) seconds
+Test Suite 'All tests' failed at 2026-12-24 13:08:24.063.
+	 Executed 4 tests, with 1 failure (0 unexpected) in 250.304 (250.316) seconds
+2026-12-24 13:09:09.818 xcodebuild[14057:45196] [MT] IDETestOperationsObserverDebug: 316.650 elapsed -- Testing started completed.
+2026-12-24 13:09:09.819 xcodebuild[14057:45196] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-24 13:09:09.819 xcodebuild[14057:45196] [MT] IDETestOperationsObserverDebug: 316.650 sec, +316.650 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/babymeter/babymeter/build/Logs/Test/Test-ShareChecks-2026.12.24_13-03-51-+0000.xcresult
+
+Failing tests:
+	ShareTests.testVideoAsFirst()
+
+** TEST EXECUTE FAILED **
+
+Testing started
