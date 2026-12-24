@@ -40,7 +40,8 @@ struct ShareOutDemo: View {
                     let url = FileManager.default.temporaryDirectory.appendingPathComponent("IMG_000\(i).jpg")
                     return (try? data.write(to: url)) != nil ? url : nil
                 }
-                ShareSheet.present(urls)
+                let video = ProcessInfo.processInfo.environment["BM_VIDEO"].map { URL(fileURLWithPath: $0) }
+                ShareSheet.present(ScreenshotMode.filmStyle == "video" ? [video].compactMap { $0 } : urls)
             }
             .accessibilityIdentifier("demo.share")
             Button("File") { Task { await ShareIntake.run() } }.accessibilityIdentifier("demo.file")

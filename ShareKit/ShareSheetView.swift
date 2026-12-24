@@ -123,6 +123,9 @@ struct ShareSheetView: View {
             .navigationTitle(tr("Add to BabyMeter", "أضف إلى BabyMeter"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(tr("Add to BabyMeter", "أضف إلى BabyMeter")).font(.serif(.headline, weight: .bold)).foregroundStyle(Palette.ink)
+                }
                 if !saved {
                     ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel", "إلغاء")) { close(false) } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -181,7 +184,8 @@ struct ShareSheetView: View {
                                 withAnimation(.snappy(duration: 0.25)) { draft.chosen = m.id }
                             } label: { tile(m, width: 150, height: 200) }
                                 .buttonStyle(.plain)
-                                .disabled(!draft.keepsOne || (m.isVideo && !draft.isPremium))
+                                // Not `disabled`: that would grey out photos that are all being kept.
+                                .allowsHitTesting(draft.keepsOne && (!m.isVideo || draft.isPremium))
                                 .accessibilityAddTraits(draft.keepsOne && draft.chosen == m.id ? .isSelected : [])
                         }
                         ForEach(0..<draft.arriving, id: \.self) { _ in tile(nil, width: 150, height: 200) }

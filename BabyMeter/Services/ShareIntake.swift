@@ -33,7 +33,7 @@ enum ShareIntake {
                 if babies.isEmpty { ShareBox.clearContext(); lastContext = nil }
                 return
             }
-            let premium = PlusStore.shared.isPremium
+            let premium = PlusStore.shared.isPremium || (ScreenshotMode.checksSharing && ScreenshotMode.filmStyle != "free")
             let chosen = babies.first { uri($0) == AppState.shared.selectedBabyURI } ?? babies[0]
             let context = ShareContext(
                 babies: babies.map { b in

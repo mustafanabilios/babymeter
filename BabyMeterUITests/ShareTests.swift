@@ -9,6 +9,7 @@ final class ShareTests: XCTestCase {
         app.launchArguments = ["-BMDemo", "memories", "-BMDemoScreen", "shareout", "-BMFilm", how, "-BMIntake",
                                "-AppleLanguages", "(\(lang))", "-AppleLocale", lang == "ar" ? "ar_US" : "en_US"]
         app.launchEnvironment["BM_PHOTOS"] = ProcessInfo.processInfo.environment["BM_PHOTOS"] ?? ""
+        app.launchEnvironment["BM_VIDEO"] = ProcessInfo.processInfo.environment["BM_VIDEO"] ?? ""
         app.launch()
         return app
     }
@@ -50,6 +51,32 @@ final class ShareTests: XCTestCase {
         keep("share-filed")
         print("COUNTS moment:", before, "->", app.staticTexts["demo.count"].label)
         XCTAssertNotEqual(before, app.staticTexts["demo.count"].label, "Nothing was filed")
+    }
+
+    /// A video saved as a first: a still in the Firsts Book and the video in Moments.
+    func testVideoAsFirst() {
+        let app = start("video")
+        openInBabyMeter(app)
+        app.buttons["share.first"].firstMatch.tap()
+        sleep(1)
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'share.first.' AND identifier != 'share.first.custom'")).firstMatch.tap()
+        sleep(1)
+        keep("share-video")
+        let before = app.staticTexts["demo.count"].label
+        app.buttons["share.save"].tap()
+        sleep(5)
+        app.buttons["demo.file"].tap()
+        sleep(15)
+        print("COUNTS video:", before, "->", app.staticTexts["demo.count"].label)
+        XCTAssertNotEqual(before, app.staticTexts["demo.count"].label, "Nothing was filed")
+    }
+
+    /// The free plan with its five photos used: the sheet explains and saves nothing.
+    func testFreeLimit() {
+        let app = start("free")
+        openInBabyMeter(app)
+        keep("share-free")
+        XCTAssertFalse(app.buttons["share.save"].isEnabled)
     }
 
     func testFirst() {
