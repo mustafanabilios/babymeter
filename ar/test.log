@@ -1,0 +1,49 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj -scheme ShareChecks -destination id=15ADD702-F910-4481-A923-7A030B0B44DB -derivedDataPath build
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  RevenueCat: https://github.com/RevenueCat/purchases-ios-spm @ 5.114.0
+
+2026-12-24 12:22:45.640523+0000 BabyMeterUITests-Runner[44839:116353] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-24 12:23:32.606.
+Test Suite 'BabyMeterUITests.xctest' started at 2026-12-24 12:23:32.610.
+Test Suite 'ShareTests' started at 2026-12-24 12:23:32.610.
+Test Case '-[BabyMeterUITests.ShareTests testFirst]' started.
+    t =     0.01s Start Test at 2026-12-24 12:23:32.617
+    t =    18.35s Set Up
+    t =    18.37s Open com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =    18.37s     Launch com.superapp.babymeterbabygrowthandmilestonbf0d3
+    t =    44.42s         Setting up automation session
+    t =    59.36s         Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    71.45s Waiting 30.0s for "demo.share" Button to exist
+    t =    72.52s     Checking `Expect predicate `existsNoRetry == 1` for object "demo.share" Button`
+    t =    72.53s         Checking existence of `"demo.share" Button`
+    t =    77.31s Tap "demo.share" Button
+    t =    77.31s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    77.33s     Find the "demo.share" Button
+    t =    77.40s     Check for interrupting elements affecting "demo.share" Button
+    t =    77.58s     Synthesize event
+    t =    78.10s     Wait for com.superapp.babymeterbabygrowthandmilestonbf0d3 to idle
+    t =    79.86s Waiting 20.0s for Any (First Match) to exist
+    t =    80.92s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    80.93s         Checking existence of `Any (First Match)`
+    t =    82.29s         Capturing element debug description
+    t =    82.87s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    82.87s         Checking existence of `Any (First Match)`
+    t =    84.49s         Capturing element debug description
+    t =    84.87s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    84.87s         Checking existence of `Any (First Match)`
+    t =    85.18s         Capturing element debug description
+    t =    85.89s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    85.89s         Checking existence of `Any (First Match)`
+    t =    86.42s         Capturing element debug description
+    t =    86.92s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    86.92s         Checking existence of `Any (First Match)`
+    t =   100.19s         Capturing element debug description
+    t =   100.19s     Checking existence of `Any (First Match)`
+    t =   111.71s Collecting debug information to assist test failure triage
+    t =   111.73s     Requesting snapshot of accessibility hierarchy for app with pid 47987
