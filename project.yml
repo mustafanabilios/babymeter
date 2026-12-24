@@ -10,7 +10,7 @@ settings:
     PRODUCT_NAME: BabyMeterBabyGrowthAndMilestoneTracker
     # Swift 5 language mode on the Swift 6 compiler: modern APIs, no strict-concurrency build breaks.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: 2.2.0
+    MARKETING_VERSION: 2.3.0
     CURRENT_PROJECT_VERSION: "100"
     SUPPORTED_PLATFORMS: iphoneos iphonesimulator
     # iPad must stay supported: the App Store rejects updates that drop a device family.
@@ -45,10 +45,13 @@ targets:
     sources:
       - path: BabyMeter
       - path: Shared
+      - path: ShareKit
     dependencies:
       - package: RevenueCat
         product: RevenueCat
       - target: BabyMeterWidget
+        embed: true
+      - target: BabyMeterShare
         embed: true
     entitlements:
       path: BabyMeter/BabyMeter.entitlements
@@ -138,6 +141,62 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
+  # "BabyMeter" in the iPhone's share sheet. It never opens the family's database: it leaves what was chosen in the
+  # App Group and the app files it (ShareKit/ShareBox.swift).
+  BabyMeterShare:
+    type: app-extension
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_NAME: BabyMeterShare
+        PRODUCT_BUNDLE_IDENTIFIER: com.superapp.babymeterbabygrowthandmilestonbf0d3.share
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic
+    sources:
+      - path: BabyMeterShare
+      - path: ShareKit
+      - path: Shared
+      - path: BabyMeter/Content/Firsts.swift
+      - path: BabyMeter/Design/Icons.swift
+      - path: BabyMeter/Design/IconPaths.swift
+    entitlements:
+      path: BabyMeterShare/BabyMeterShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.superapp.babymeterbabygrowthandmilestonbf0d3
+    info:
+      path: BabyMeterShare/Info.plist
+      properties:
+        CFBundleDisplayName: BabyMeter
+        CFBundleLocalizations: [en, ar]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts:
+          - BalooBhaijaan2-Medium.ttf
+          - BalooBhaijaan2-SemiBold.ttf
+          - BalooBhaijaan2-Bold.ttf
+          - BalooBhaijaan2-ExtraBold.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              # More than ten can be shared at once: the sheet says it keeps the first ten.
+              NSExtensionActivationSupportsImageWithMaxCount: 50
+              NSExtensionActivationSupportsMovieWithMaxCount: 50
+
+  BabyMeterUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    sources:
+      - path: BabyMeterUITests
+    dependencies:
+      - target: BabyMeterBabyGrowthAndMilestoneTracker
+
   BabyMeterTests:
     type: bundle.unit-test
     platform: iOS
@@ -163,3 +222,12 @@ schemes:
         - BabyMeterTests
     archive:
       config: Release
+  ShareChecks:
+    build:
+      targets:
+        BabyMeterBabyGrowthAndMilestoneTracker: all
+        BabyMeterUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - BabyMeterUITests

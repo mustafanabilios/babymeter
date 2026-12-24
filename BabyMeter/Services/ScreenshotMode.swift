@@ -24,6 +24,8 @@ enum ScreenshotMode {
     static let filmStyle: String? = value("BMFilm")
     /// -BMDemoScreen notices posts real notifications for the sample family and writes down what iOS shows.
     static let checksNotices = value("BMDemoScreen") == "notices"
+    /// -BMDemoScreen shareout|shareform and -BMIntake: the share sheet and what it leaves work as on a phone.
+    static let checksSharing = ["shareout", "shareform"].contains(value("BMDemoScreen") ?? "") || args.contains("-BMIntake")
     static let searchQuery: String = value("BMSearch") ?? ""
     /// -BMSplashDemo plays the launch splash in the Simulator (for recording it).
     static let splashDemo = args.contains("-BMSplashDemo")

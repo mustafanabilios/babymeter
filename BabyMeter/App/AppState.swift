@@ -132,6 +132,8 @@ final class AppState {
     var showSettings = false
     var showDoctorVisit = false
     var showInbox = false
+    /// Which part of Memories to show next (something was just shared to it).
+    var memoriesPane: MemoriesView.Pane?
     /// A family update to open as soon as the inbox appears (its notification was tapped).
     var inboxOpen: String?
     var showBabySwitcher = false
@@ -156,6 +158,7 @@ final class AppState {
     func applyLanguage() {
         L10n.code = language.resolvedCode
         languageVersion += 1
+        if languageVersion > 1 { ShareIntake.inform(after: .milliseconds(300)) }
     }
 
     var layoutDirection: LayoutDirection { L10n.isArabic ? .rightToLeft : .leftToRight }

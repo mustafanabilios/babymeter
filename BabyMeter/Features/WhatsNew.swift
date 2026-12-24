@@ -17,19 +17,15 @@ struct ReleaseNotes {
     let version: String
     let items: [Item]
 
-    static let current = ReleaseNotes(version: "2.2", items: [
-        Item(symbol: "film.stack", tint: Palette.clay,
-             title: LText("Your baby's film", "فيديو طفلك"),
-             detail: LText("Your photos and videos become a short film with music. Four templates, your own words, in Memories.",
-                           "صوركم وفيديوهاتكم تصبح فيلمًا قصيرًا مع موسيقى. أربعة قوالب وكلماتكم أنتم، في الذكريات.")),
-        Item(symbol: "bell.badge", tint: Palette.butter,
-             title: LText("Family updates", "جديد العائلة"),
-             detail: LText("A notification with the photo when someone adds something, a number on the app's icon, and a bell on Today with everything you haven't seen.",
-                           "إشعار مع الصورة عندما يضيف أحد شيئًا، ورقم على أيقونة التطبيق، وجرس في صفحة اليوم فيه كل ما لم تشاهده بعد.")),
-        Item(symbol: "hare", tint: Palette.sage,
-             title: LText("Lighter and smoother", "أخف وأسلس"),
-             detail: LText("Pages open at once and scrolling follows your finger, even with hundreds of photos.",
-                           "الصفحات تفتح فورًا والتمرير يتبع إصبعك، حتى مع مئات الصور.")),
+    static let current = ReleaseNotes(version: "2.3", items: [
+        Item(symbol: "square.and.arrow.up", tint: Palette.clay,
+             title: LText("Share to BabyMeter", "شارك إلى BabyMeter"),
+             detail: LText("In Photos, WhatsApp or any app, tap Share and choose BabyMeter. Save it as a moment or a first, on the day it was taken.",
+                           "من الصور أو واتساب أو أي تطبيق، اضغط مشاركة واختر BabyMeter. احفظها كلحظة أو أول مرة، بتاريخ يوم التقاطها.")),
+        Item(symbol: "stethoscope", tint: Palette.sage,
+             title: LText("Ready for the doctor", "جاهز لزيارة الطبيب"),
+             detail: LText("In case you missed it: Today has a Doctor visit page with your questions, a sick day log and a one-page report.",
+                           "إن فاتتك: في صفحة اليوم زيارة الطبيب، فيها أسئلتك وسجل المرض وتقرير من صفحة واحدة.")),
         Item(symbol: "sparkles", tint: Palette.lilac,
              title: LText("Polishing up the app", "لمسات على التطبيق"),
              detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")),

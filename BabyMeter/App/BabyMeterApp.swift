@@ -75,6 +75,7 @@ struct BabyMeterApp: App {
         // A safety net for days when iCloud's own wake-up doesn't come.
         .backgroundTask(.appRefresh(FamilyCheck.id)) {
             await FamilyCheck.schedule()
+            await ShareIntake.run(background: true)
             _ = await FamilyRefresh.run(timeout: .seconds(20))
             await FamilyActivity.receive(timeout: .milliseconds(10))
         }
@@ -104,6 +105,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         FamilyActivity.shared.start()
         Task { @MainActor in FamilyInbox.shared.start() }
+        Task { @MainActor in ShareIntake.start() }
         Task { @MainActor in SyncStatus.shared.start() }
         return true
     }
@@ -196,6 +198,8 @@ struct RootView: View {
                     case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
                     case "visit": DoctorVisitView(baby: baby)
                     case "studio": FilmStudio(baby: baby, startStyle: ScreenshotMode.filmStyle.flatMap(FilmStyle.init(rawValue:)) ?? .cinema)
+                    case "shareform": ShareFormDemo(baby: baby)
+                    case "shareout": ShareOutDemo(baby: baby)
                     case "notices": NoticeCheckView(baby: baby)
                     case "filmtest": FilmTestView(baby: baby)
                     case "whatsnew": WhatsNewView()
@@ -233,9 +237,14 @@ struct RootView: View {
         .paywallHost()
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
+            Task { await ShareIntake.run() }
             Task { await refreshAll() }
         }
-        .onChange(of: store.isPremium) { _, _ in WidgetBridge.update(baby: activeBaby, isPremium: store.isPremium) }
+        .onChange(of: store.isPremium) { _, _ in
+            WidgetBridge.update(baby: activeBaby, isPremium: store.isPremium)
+            ShareIntake.inform()
+        }
+        .onChange(of: state.selectedBabyURI) { _, _ in ShareIntake.inform() }
         .onReceive(NotificationCenter.default.publisher(for: .babyMeterShareAccepted)) { note in
             Task {
                 await refreshAll()
@@ -255,6 +264,7 @@ struct RootView: View {
             FamilyActivity.myAuthor = state.displayAuthor
             FamilyInbox.shared.refresh()
         }
+        .task { await ShareIntake.run() }
         .task { await Account.verify(state: state) }
     }
 

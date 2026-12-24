@@ -148,19 +148,3 @@ struct IconBlob: View {
 extension FirstKind {
     var icon: BMIcon { BMIcon(rawValue: id) ?? .sparkle }
 }
-
-extension FirstMoment {
-    var icon: BMIcon { catalogItem?.icon ?? .sparkle }
-}
-
-extension GuideTopic {
-    var icon: BMIcon { BMIcon(rawValue: rawValue) ?? .guide }
-}
-
-extension MilestoneArea {
-    var icon: BMIcon { BMIcon(rawValue: rawValue) ?? .sparkle }
-}
-
-extension Concern {
-    var icon: BMIcon { BMIcon(rawValue: rawValue) ?? .sparkle }
-}

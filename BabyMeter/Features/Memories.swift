@@ -142,6 +142,11 @@ struct MemoriesView: View {
                 MonthCardSheet(baby: baby, month: id.month)
             }
             .sheet(isPresented: $showPoster) { PosterSheet(baby: baby) }
+            .onChange(of: state.memoriesPane, initial: true) { _, wanted in
+                guard let wanted else { return }
+                pane = wanted
+                state.memoriesPane = nil
+            }
             .fullScreenCover(item: $filmStyle) { style in FilmStudio(baby: baby, startStyle: style) }
             .onChange(of: state.openPoster, initial: true) { _, open in
                 guard open else { return }
@@ -509,6 +514,7 @@ struct MomentEditor: View {
     @State private var note = ""
     @State private var favorite = false
     @State private var loaded = false
+    @State private var dateChosen = false
 
     /// Plus: up to 10 photos and videos in one moment. Free: one photo.
     static let plusLimit = 10
@@ -543,7 +549,7 @@ struct MomentEditor: View {
                         }
                     }
                     Section {
-                        DatePicker(tr("Date", "التاريخ"), selection: $date, in: min(baby.birth, .now)...Date.now, displayedComponents: .date)
+                        DatePicker(tr("Date", "التاريخ"), selection: Binding(get: { date }, set: { date = $0; dateChosen = true }), in: min(baby.birth, .now)...Date.now, displayedComponents: .date)
                         TextField(tr("What happened?", "ماذا حدث؟"), text: $note, axis: .vertical)
                             .lineLimit(3...10)
                         Toggle(tr("Favourite", "مفضّلة"), isOn: $favorite)
@@ -642,7 +648,12 @@ struct MomentEditor: View {
         importing += items.count
         Task { @MainActor in
             for item in items {
-                if let draft = await Self.draft(from: item) {
+                if let (draft, taken) = await Self.draft(from: item) {
+                    // A new moment starts on the day its first photo was taken, until the parent picks another.
+                    if existing == nil, !dateChosen, let taken {
+                        let day = min(max(taken, min(baby.birth, .now)), .now)
+                        date = drafts.isEmpty ? day : min(date, day)
+                    }
                     withAnimation(Motion.snappy) {
                         if draft.kind == .video {
                             // A video leads the moment: it's what plays first.
@@ -658,15 +669,16 @@ struct MomentEditor: View {
         }
     }
 
-    private static func draft(from item: PhotosPickerItem) async -> MediaDraft? {
+    private static func draft(from item: PhotosPickerItem) async -> (MediaDraft, Date?)? {
         if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-            guard let movie = try? await item.loadTransferable(type: PickedMovie.self),
-                  let prepared = try? await VideoTools.prepare(url: movie.url) else { return nil }
-            return MediaDraft(kind: .video, data: prepared.data, still: prepared.poster, duration: prepared.duration, existing: nil)
+            guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { return nil }
+            let taken = await MediaDate.video(at: movie.url)
+            guard let prepared = try? await VideoTools.prepare(url: movie.url) else { return nil }
+            return (MediaDraft(kind: .video, data: prepared.data, still: prepared.poster, duration: prepared.duration, existing: nil), taken)
         }
         guard let raw = try? await item.loadTransferable(type: Data.self),
               let photo = ImageTools.compressed(raw) else { return nil }
-        return MediaDraft(kind: .photo, data: photo, still: photo, duration: 0, existing: nil)
+        return (MediaDraft(kind: .photo, data: photo, still: photo, duration: 0, existing: nil), MediaDate.photo(raw))
     }
 
     private func save() {
