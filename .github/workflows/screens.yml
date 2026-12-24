@@ -3,7 +3,7 @@ name: Screens
 on:
   push:
     branches: [screens]
-    paths-ignore: [".github/workflows/launch.yml"]
+    paths-ignore: [".github/workflows/launch.yml", ".github/workflows/share.yml"]
 
 permissions:
   contents: write
