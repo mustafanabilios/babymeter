@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-15-intel]
+        os: [macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -47,14 +47,14 @@ jobs:
             for how in one first many; do
               xcrun simctl terminate "$UDID" "$BID" || true
               xcrun simctl launch "$UDID" "$BID" -BMDemo memories -BMDemoScreen shareform -BMFilm $how -AppleLanguages "($lang)"
-              sleep 12; xcrun simctl io "$UDID" screenshot "out/form-$lang-$how.png"
+              sleep 9; xcrun simctl io "$UDID" screenshot "out/form-$lang-$how.png"
             done
           done
           xcrun simctl terminate "$UDID" "$BID" || true
           OK=0
           for lang in ar en; do
             mkdir -p out/$lang
-            TEST_RUNNER_BM_PHOTOS="$PH" TEST_RUNNER_BM_LANG=$lang TEST_RUNNER_BM_OUT="$PWD/out/$lang" \
+            TEST_RUNNER_BM_VIDEO="$P/clip.mov" TEST_RUNNER_BM_PHOTOS="$PH" TEST_RUNNER_BM_LANG=$lang TEST_RUNNER_BM_OUT="$PWD/out/$lang" \
               xcodebuild test-without-building -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj -scheme ShareChecks \
               -destination "id=$UDID" -derivedDataPath build > out/$lang/test.log 2>&1 || OK=1
             grep -E "COUNTS|error:|passed|failed" out/$lang/test.log | head -20
