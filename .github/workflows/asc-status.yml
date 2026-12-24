@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      TASK: signing
+      TASK: listing
       MIN_BUILD: "135"
       VERSION: "2.2.0"
       RENAME_FROM: "2.1.0"
