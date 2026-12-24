@@ -191,6 +191,8 @@ targets:
     platform: iOS
     settings:
       base:
+        PRODUCT_NAME: BabyMeterUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.superapp.BabyMeterUITests
         GENERATE_INFOPLIST_FILE: YES
     sources:
       - path: BabyMeterUITests
@@ -202,6 +204,7 @@ targets:
     platform: iOS
     settings:
       base:
+        PRODUCT_NAME: BabyMeterTests
         GENERATE_INFOPLIST_FILE: YES
     sources:
       - path: BabyMeterTests
