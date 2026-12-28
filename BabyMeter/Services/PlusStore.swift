@@ -254,11 +254,11 @@ final class PlusStore: NSObject, PurchasesDelegate {
 
     private static let revenueCatKey = "cachedRevenueCatPlus", appleKey = "cachedApplePlus"
     /// RevenueCat's last answer. Installs from before 2.2.1 only have the overall answer, which was RevenueCat's.
-    private var revenueCatPlus = UserDefaults.standard.object(forKey: revenueCatKey) as? Bool
+    private var revenueCatPlus = UserDefaults.standard.object(forKey: PlusStore.revenueCatKey) as? Bool
         ?? UserDefaults.standard.bool(forKey: "cachedPremium")
     private var revenueCatProductID: String?
     /// The active Plus product Apple lists for this Apple ID, if any.
-    private var appleProductID = UserDefaults.standard.string(forKey: appleKey)
+    private var appleProductID = UserDefaults.standard.string(forKey: PlusStore.appleKey)
     private var appleTransactionID: UInt64?
     private var toldRevenueCat: Set<UInt64> = []
 
