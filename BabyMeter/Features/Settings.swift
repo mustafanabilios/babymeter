@@ -97,6 +97,8 @@ struct SettingsView: View {
             }
             .onChange(of: store.isPremium) { _, _ in announceCode() }
             .onChange(of: showOfferCode) { _, _ in announceCode() }
+            // Buying from the paywall isn't a code working.
+            .onChange(of: state.paywallReason) { _, reason in if reason != nil { awaitingCode = false } }
             .alert(tr("BabyMeter Plus", "بيبي ميتر بلس"),
                    isPresented: Binding(get: { plusNotice != nil }, set: { if !$0 { plusNotice = nil } })) {
                 Button(tr("OK", "حسنًا"), role: .cancel) {}
@@ -430,6 +432,7 @@ struct SettingsView: View {
     }
 
     private func restore() {
+        awaitingCode = false
         Task {
             if await store.restore() {
                 plusNotice = tr("Your purchases are restored. Plus is active.", "تمت استعادة مشترياتك. بلس مفعّل الآن.")
