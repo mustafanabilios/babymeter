@@ -22,6 +22,9 @@ struct SettingsView: View {
     @State private var confirmDelete = false
     @State private var confirmDeleteAccount = false
     @State private var showOfferCode = false
+    /// True from opening the code sheet until Plus turns on, so we can say the code worked.
+    @State private var awaitingCode = false
+    @State private var plusNotice: String?
     @State private var confirmStopSharing = false
     @State private var notificationsOn: Bool?
 
@@ -89,7 +92,17 @@ struct SettingsView: View {
             .paywallHost()
             .sheet(item: $editingBaby) { item in BabyProfileEditor(baby: item.object) }
             .sheet(isPresented: $addingBaby) { BabyProfileEditor(baby: nil) }
-            .offerCodeRedemption(isPresented: $showOfferCode) { _ in Task { await store.refresh() } }
+            .offerCodeRedemption(isPresented: $showOfferCode) { _ in
+                Task { await store.codeSheetClosed(); announceCode() }
+            }
+            .onChange(of: store.isPremium) { _, _ in announceCode() }
+            .onChange(of: showOfferCode) { _, _ in announceCode() }
+            .alert(tr("BabyMeter Plus", "بيبي ميتر بلس"),
+                   isPresented: Binding(get: { plusNotice != nil }, set: { if !$0 { plusNotice = nil } })) {
+                Button(tr("OK", "حسنًا"), role: .cancel) {}
+            } message: {
+                Text(plusNotice ?? "")
+            }
             .confirmationDialog(tr("Delete your BabyMeter account?", "حذف حسابك في بيبي ميتر؟"), isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
                 Button(tr("Delete account and all data", "حذف الحساب وكل البيانات"), role: .destructive) { deleteAccount() }
                 Button(tr("Delete account, keep my baby's data", "حذف الحساب مع الاحتفاظ ببيانات طفلي")) { state.appleUserID = nil; state.parentName = "" }
@@ -407,8 +420,34 @@ struct SettingsView: View {
             } else if store.activeProductID != PlanKind.lifetime.productID {
                 Button(tr("Manage subscription", "إدارة الاشتراك")) { store.openManageSubscriptions() }
             }
-            Button(tr("Restore purchases", "استعادة المشتريات")) { Task { _ = await store.restore() } }
-            Button(tr("Redeem a code", "استخدام رمز")) { showOfferCode = true }
+            Button(tr("Restore purchases", "استعادة المشتريات")) { restore() }
+                .disabled(store.isPurchasing)
+            Button(tr("Redeem a code", "استخدام رمز")) {
+                awaitingCode = !store.isPremium
+                showOfferCode = true
+            }
+        }
+    }
+
+    private func restore() {
+        Task {
+            if await store.restore() {
+                plusNotice = tr("Your purchases are restored. Plus is active.", "تمت استعادة مشترياتك. بلس مفعّل الآن.")
+            } else {
+                plusNotice = store.errorMessage
+                store.errorMessage = nil
+            }
+        }
+    }
+
+    /// Says the code worked, once Plus is on and Apple's sheet is out of the way.
+    private func announceCode() {
+        guard awaitingCode, store.isPremium, !showOfferCode else { return }
+        awaitingCode = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            Haptics.success()
+            plusNotice = tr("Your code worked. Plus is active.", "تم تفعيل الرمز. بلس مفعّل الآن.")
         }
     }
 

@@ -38,3 +38,15 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
+
+      - name: Test
+        if: matrix.os == 'macos-26'
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcodebuild test \
+            -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj \
+            -scheme BabyMeterBabyGrowthAndMilestoneTracker \
+            -destination "id=$DEVICE" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= DEVELOPMENT_TEAM= \
+            2>&1 | tee test.log | grep -E "PLUS|Test Case|error:|warning: .*(PlusStore|Settings)|TEST|Executed"

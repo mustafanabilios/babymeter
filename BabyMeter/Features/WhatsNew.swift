@@ -17,7 +17,19 @@ struct ReleaseNotes {
     let version: String
     let items: [Item]
 
-    static let current = ReleaseNotes(version: "2.2", items: [
+    static let current = ReleaseNotes(version: "2.2.1", items: [
+        Item(symbol: "ticket", tint: Palette.clay,
+             title: LText("Codes open Plus right away", "الرمز يفعّل بلس فورًا"),
+             detail: LText("Redeem a code and Plus is on at once. If yours didn't work before, it's active now.",
+                           "استخدم الرمز ويتفعّل بلس في الحال. وإن لم يعمل رمزك من قبل، فهو مفعّل الآن.")),
+    ] + (UserDefaults.standard.string(forKey: seenKey) == "2.2" ? [] : featuresOf22) + [
+        Item(symbol: "sparkles", tint: Palette.lilac,
+             title: LText("Polishing up the app", "لمسات على التطبيق"),
+             detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")),
+    ])
+
+    /// 2.2 was only out for a few days: people who skipped it still see what it brought.
+    private static let featuresOf22 = [
         Item(symbol: "film.stack", tint: Palette.clay,
              title: LText("Your baby's film", "فيديو طفلك"),
              detail: LText("Your photos and videos become a short film with music. Four templates, your own words, in Memories.",
@@ -30,10 +42,7 @@ struct ReleaseNotes {
              title: LText("Lighter and smoother", "أخف وأسلس"),
              detail: LText("Pages open at once and scrolling follows your finger, even with hundreds of photos.",
                            "الصفحات تفتح فورًا والتمرير يتبع إصبعك، حتى مع مئات الصور.")),
-        Item(symbol: "sparkles", tint: Palette.lilac,
-             title: LText("Polishing up the app", "لمسات على التطبيق"),
-             detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")),
-    ])
+    ]
 
     private static let seenKey = "whatsNew.seenVersion"
 
