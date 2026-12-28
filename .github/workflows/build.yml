@@ -27,19 +27,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for iOS Simulator
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj \
-            -scheme BabyMeterBabyGrowthAndMilestoneTracker \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            | xcbeautify --renderer github-actions
-
-      - name: Test
+      - name: Build and test
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | tail -1 | grep -oE "[0-9A-F-]{36}")
