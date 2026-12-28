@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import RevenueCat
+import StoreKit
 import UIKit
 
 enum PlanKind: String, CaseIterable, Identifiable {
@@ -81,6 +82,10 @@ enum PaywallExperiment {
 
 /// RevenueCat-backed purchases. Existing product IDs and the "premium" entitlement are kept,
 /// so everyone who already bought BabyMeter keeps their access.
+///
+/// Plus is on when RevenueCat grants it, or when Apple itself lists an active Plus purchase on this
+/// Apple ID. The second check is what makes redeemed codes count: Apple records them on the device,
+/// even when RevenueCat hasn't heard about them or doesn't link that product to the entitlement.
 @MainActor
 @Observable
 final class PlusStore: NSObject, PurchasesDelegate {
@@ -100,19 +105,35 @@ final class PlusStore: NSObject, PurchasesDelegate {
     var errorMessage: String?
 
     private var started = false
+    private var appleUpdates: Task<Void, Never>?
 
     func start() async {
         if !started {
             started = true
             Purchases.shared.delegate = self
+            // Codes redeemed while the app is open, approved Ask to Buy requests and refunds arrive here.
+            // It sleeps until Apple sends something. RevenueCat finishes the transactions.
+            appleUpdates = Task { [weak self] in
+                for await _ in StoreKit.Transaction.updates {
+                    await self?.readApplePurchases()
+                    await self?.tellRevenueCat()
+                }
+            }
         }
         await refresh()
         await loadOfferings()
     }
 
     func refresh() async {
-        guard let info = try? await Purchases.shared.customerInfo() else { return }
-        apply(info)
+        await readApplePurchases()
+        if let info = try? await Purchases.shared.customerInfo() { apply(info) }
+        await tellRevenueCat()
+    }
+
+    /// After Apple's code sheet closes. If the purchase lands a moment later, `appleUpdates` picks it up.
+    func codeSheetClosed() async {
+        await refresh()
+        if !isPremium, let info = try? await Purchases.shared.syncPurchases() { apply(info) }
     }
 
     func loadOfferings() async {
@@ -203,12 +224,20 @@ final class PlusStore: NSObject, PurchasesDelegate {
 
     func restore() async -> Bool {
         isPurchasing = true
+        errorMessage = nil
         defer { isPurchasing = false }
+        await readApplePurchases()
         do {
             apply(try await Purchases.shared.restorePurchases())
+            if !isPremium {
+                // Ask the App Store for this Apple ID's full history (it may ask to sign in).
+                try? await AppStore.sync()
+                await refresh()
+            }
             if !isPremium { errorMessage = tr("No previous purchase was found for this Apple ID.", "لم يتم العثور على مشتريات سابقة لهذا الحساب.") }
             return isPremium
         } catch {
+            if isPremium { return true }
             errorMessage = tr("Restore failed. Please try again.", "فشلت الاستعادة. حاول مرة أخرى.")
             return false
         }
@@ -218,15 +247,71 @@ final class PlusStore: NSObject, PurchasesDelegate {
         Task { @MainActor in self.apply(customerInfo) }
     }
 
+    // MARK: Who has Plus
+
+    /// Every product that unlocks Plus, best first.
+    private static let plusProductIDs = [PlanKind.lifetime.productID, PlanKind.annual.productID, liteProductID, PlanKind.monthly.productID]
+
+    private static let revenueCatKey = "cachedRevenueCatPlus", appleKey = "cachedApplePlus"
+    /// RevenueCat's last answer. Installs from before 2.2.1 only have the overall answer, which was RevenueCat's.
+    private var revenueCatPlus = UserDefaults.standard.object(forKey: PlusStore.revenueCatKey) as? Bool
+        ?? UserDefaults.standard.bool(forKey: "cachedPremium")
+    private var revenueCatProductID: String?
+    /// The active Plus product Apple lists for this Apple ID, if any.
+    private var appleProductID = UserDefaults.standard.string(forKey: PlusStore.appleKey)
+    private var appleTransactionID: UInt64?
+    private var toldRevenueCat: Set<UInt64> = []
+
     private func apply(_ info: CustomerInfo) {
         let entitlement = info.entitlements[AppConfig.entitlementID]
+        let entitled = entitlement?.isActive == true
         // The lite plan also unlocks Plus, even before it's attached to the entitlement in RevenueCat.
         let hasLite = info.activeSubscriptions.contains(PlusStore.liteProductID)
-        isPremium = entitlement?.isActive == true || hasLite
-        UserDefaults.standard.set(isPremium, forKey: "cachedPremium")
-        activeProductID = entitlement?.isActive == true ? entitlement?.productIdentifier : (hasLite ? PlusStore.liteProductID : nil)
+        revenueCatPlus = entitled || hasLite
+        revenueCatProductID = entitled ? entitlement?.productIdentifier : (hasLite ? PlusStore.liteProductID : nil)
         expirationDate = entitlement?.expirationDate
-        isTrialActive = isPremium && entitlement?.periodType == .trial
+        isTrialActive = entitled && entitlement?.periodType == .trial
+        updatePlus()
+    }
+
+    /// Reads Apple's own verified, on-device record. Works offline, and also notices refunds and expiry.
+    private func readApplePurchases() async {
+        var active: [String: UInt64] = [:]
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if let t = Self.activePlus(result) { active[t.productID] = t.id }
+        }
+        if active.isEmpty {
+            for id in Self.plusProductIDs {
+                if let latest = await StoreKit.Transaction.latest(for: id), let t = Self.activePlus(latest) { active[t.productID] = t.id }
+            }
+        }
+        appleProductID = Self.plusProductIDs.first { active[$0] != nil }
+        appleTransactionID = appleProductID.flatMap { active[$0] }
+        updatePlus()
+    }
+
+    private static func activePlus(_ result: StoreKit.VerificationResult<StoreKit.Transaction>) -> StoreKit.Transaction? {
+        guard case .verified(let t) = result, plusProductIDs.contains(t.productID),
+              t.revocationDate == nil, !t.isUpgraded else { return nil }
+        if let expires = t.expirationDate, expires <= .now { return nil }
+        return t
+    }
+
+    /// Apple has a purchase RevenueCat doesn't count yet: send it over, once per purchase and launch.
+    private func tellRevenueCat() async {
+        guard let id = appleTransactionID, !revenueCatPlus, toldRevenueCat.insert(id).inserted else { return }
+        if let info = try? await Purchases.shared.syncPurchases() { apply(info) } else { toldRevenueCat.remove(id) }
+    }
+
+    private func updatePlus() {
+        let lifetime = PlanKind.lifetime.productID
+        let plus = revenueCatPlus || appleProductID != nil
+        activeProductID = appleProductID == lifetime ? lifetime : (revenueCatProductID ?? appleProductID)
+        if isPremium != plus { isPremium = plus }
+        let defaults = UserDefaults.standard
+        defaults.set(plus, forKey: "cachedPremium")
+        defaults.set(revenueCatPlus, forKey: Self.revenueCatKey)
+        defaults.set(appleProductID, forKey: Self.appleKey)
     }
 
     // MARK: Display helpers

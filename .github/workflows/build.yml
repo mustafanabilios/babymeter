@@ -27,14 +27,13 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for iOS Simulator
+      - name: Build and test
         run: |
           set -o pipefail
-          xcodebuild build \
+          DEVICE=$(xcrun simctl list devices available | grep -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcodebuild test \
             -project BabyMeterBabyGrowthAndMilestoneTracker.xcodeproj \
             -scheme BabyMeterBabyGrowthAndMilestoneTracker \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            | xcbeautify --renderer github-actions
+            -destination "id=$DEVICE" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= DEVELOPMENT_TEAM= \
+            2>&1 | tee test.log | grep -E "PLUS|Test Case|error:|warning: .*(PlusStore|Settings)|TEST|Executed"

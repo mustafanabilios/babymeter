@@ -208,6 +208,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     sources:
       - path: BabyMeterTests
+        excludes: ['*.storekit']
+      - path: BabyMeterTests/TestProducts.storekit
+        buildPhase: resources
     dependencies:
       - target: BabyMeterBabyGrowthAndMilestoneTracker
 
