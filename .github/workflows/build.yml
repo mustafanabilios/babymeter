@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15-intel]
+        os: [macos-26, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -40,7 +40,6 @@ jobs:
             | xcbeautify --renderer github-actions
 
       - name: Test
-        if: matrix.os == 'macos-26'
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | tail -1 | grep -oE "[0-9A-F-]{36}")
