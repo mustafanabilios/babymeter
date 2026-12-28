@@ -290,7 +290,7 @@ final class PlusStore: NSObject, PurchasesDelegate {
         updatePlus()
     }
 
-    private static func activePlus(_ result: VerificationResult<StoreKit.Transaction>) -> StoreKit.Transaction? {
+    private static func activePlus(_ result: StoreKit.VerificationResult<StoreKit.Transaction>) -> StoreKit.Transaction? {
         guard case .verified(let t) = result, plusProductIDs.contains(t.productID),
               t.revocationDate == nil, !t.isUpgraded else { return nil }
         if let expires = t.expirationDate, expires <= .now { return nil }
