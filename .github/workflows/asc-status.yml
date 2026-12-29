@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      TASK: prepare
+      TASK: submit222
       MIN_BUILD: "138"
       VERSION: "2.2.2"
       COPY: copy_222
