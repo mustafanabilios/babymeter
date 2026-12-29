@@ -245,17 +245,25 @@ struct RootView: View {
                 }
             }
         }
-        .onChange(of: babies.count) { old, new in
-            // A baby shared with us just arrived: show it.
-            guard new > old, state.justJoinedFamily,
-                  let joined = babies.last(where: { Persistence.shared.isParticipant($0) }) else { return }
-            state.selectedBabyURI = joined.objectID.uriRepresentation().absoluteString
-        }
+        .onChange(of: babies.count, initial: true) { _, _ in showFamilyBaby() }
         .task(id: state.displayAuthor) {
             FamilyActivity.myAuthor = state.displayAuthor
             FamilyInbox.shared.refresh()
         }
         .task { await Account.verify(state: state) }
+    }
+
+    /// Shows a baby shared with this parent the first time it is on this phone, however long after the invite it
+    /// arrives. Otherwise a parent who already had their own copy stays on it, and what they add reaches nobody.
+    private func showFamilyBaby() {
+        guard !ScreenshotMode.isActive else { return }
+        var met = Set(UserDefaults.standard.stringArray(forKey: "family.met") ?? [])
+        let new = babies.map { ($0, $0.objectID.uriRepresentation().absoluteString) }
+            .filter { Persistence.shared.isParticipant($0.0) && !met.contains($0.1) }
+        guard let joined = new.last else { return }
+        met.formUnion(new.map(\.1))
+        UserDefaults.standard.set(Array(met), forKey: "family.met")
+        state.selectedBabyURI = joined.1
     }
 
     private func refreshAll() async {
@@ -405,6 +413,10 @@ struct BabySwitcherSheet: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(b.displayName).font(.serif(.title3)).foregroundStyle(Palette.ink)
                                     Text(b.age.text).font(.subheadline).foregroundStyle(Palette.inkSoft)
+                                    if Persistence.shared.isParticipant(b) {
+                                        Label(tr("Shared with the family", "مشترك مع العائلة"), systemImage: "person.2.fill")
+                                            .font(.caption.weight(.semibold)).foregroundStyle(Palette.sage)
+                                    }
                                 }
                                 Spacer()
                                 Button { editing = ObjectSheet(b) } label: {

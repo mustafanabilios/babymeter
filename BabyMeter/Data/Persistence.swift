@@ -142,6 +142,15 @@ final class Persistence {
         sharedStore != nil && baby.objectID.persistentStore == sharedStore
     }
 
+    /// Which of the two stores a baby lives in, as the sync engine names it in its events.
+    func storeID(of baby: Baby) -> String? { baby.objectID.persistentStore?.identifier }
+
+    /// The stores that hold a baby on this phone: the ones worth waiting for when syncing.
+    func storesInUse() -> Set<String> {
+        let babies = (try? viewContext.fetch(NSFetchRequest<Baby>(entityName: "Baby"))) ?? []
+        return Set(babies.compactMap(storeID))
+    }
+
     func canEdit(_ object: NSManagedObject) -> Bool {
         container.canUpdateRecord(forManagedObjectWith: object.objectID)
     }

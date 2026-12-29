@@ -19,28 +19,36 @@ enum FamilyRefresh {
         let context = container.viewContext
         if context.hasChanges { try? context.save() }
 
-        let kickoff = Date().addingTimeInterval(-1)
-        let waiter = Task { @MainActor () -> Outcome in
+        let kickoff = Date()
+        // Each store syncs on its own: the parent's own data can finish long before the family's.
+        let needed = Persistence.shared.storesInUse()
+        var done = Set<String>()
+        var problem: String?
+        let waiter = Task { @MainActor in
             let events = NotificationCenter.default.notifications(
                 named: NSPersistentCloudKitContainer.eventChangedNotification, object: container)
             for await note in events {
                 guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
                         as? NSPersistentCloudKitContainer.Event,
-                      event.type == .import, event.endDate != nil, event.startDate >= kickoff else { continue }
-                if let error = event.error { return .failed(SyncStatus.describe(error)) }
-                return .synced
+                      event.type == .import, let end = event.endDate, end >= kickoff,
+                      needed.isEmpty || needed.contains(event.storeIdentifier) else { continue }
+                if let error = event.error { problem = SyncStatus.describe(error) }
+                done.insert(event.storeIdentifier)
+                if done.isSuperset(of: needed) { return }
             }
-            return .nothingNew
         }
         // Let the waiter start listening before the import can begin.
         try? await Task.sleep(for: .milliseconds(80))
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: UIApplication.shared)
 
         let deadline = Task { try? await Task.sleep(for: timeout); waiter.cancel() }
-        let outcome = await waiter.value
+        await waiter.value
         deadline.cancel()
+        // Read what is in the store now, not the snapshot the screens were on.
+        try? context.setQueryGenerationFrom(.current)
         context.refreshAllObjects()
-        return outcome
+        if let problem { return .failed(problem) }
+        return !done.isEmpty && done.isSuperset(of: needed) ? .synced : .nothingNew
     }
 }
 

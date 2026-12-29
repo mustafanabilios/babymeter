@@ -17,12 +17,16 @@ struct ReleaseNotes {
     let version: String
     let items: [Item]
 
-    static let current = ReleaseNotes(version: "2.2.1", items: [
+    static let current = ReleaseNotes(version: "2.2.2", items: [
+        Item(symbol: "arrow.triangle.2.circlepath.icloud", tint: Palette.sage,
+             title: LText("Family sync you can check", "مزامنة العائلة صارت أوضح"),
+             detail: LText("What the other parent adds or deletes shows up by itself, and Family & settings can now compare this phone with iCloud.",
+                           "ما يضيفه أو يحذفه شريكك يظهر لوحده، وفي العائلة والإعدادات فحص يقارن هذا الجوال مع iCloud.")),
         Item(symbol: "ticket", tint: Palette.clay,
              title: LText("Codes open Plus right away", "الرمز يفعّل بلس فورًا"),
              detail: LText("Redeem a code and Plus is on at once. If yours didn't work before, it's active now.",
                            "استخدم الرمز ويتفعّل بلس في الحال. وإن لم يعمل رمزك من قبل، فهو مفعّل الآن.")),
-    ] + (UserDefaults.standard.string(forKey: seenKey) == "2.2" ? [] : featuresOf22) + [
+    ] + (["2.2", "2.2.1"].contains(UserDefaults.standard.string(forKey: seenKey) ?? "") ? [] : featuresOf22) + [
         Item(symbol: "sparkles", tint: Palette.lilac,
              title: LText("Polishing up the app", "لمسات على التطبيق"),
              detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")),

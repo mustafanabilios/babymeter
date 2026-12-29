@@ -10,12 +10,25 @@ import UserNotifications
 final class SyncStatus {
     static let shared = SyncStatus()
 
-    private(set) var lastSuccess: Date?
-    private(set) var lastError: String?
+    struct Problem: Equatable { let message: String; let date: Date }
+
+    /// Kept apart per store (this parent's own, and the one shared with them) and per direction. One success must not
+    /// hide another failure: the parent's own data can be up to date while the family's isn't leaving the phone.
+    private var problems: [String: Problem] = [:]
+    private var sentAt: [String: Date] = [:]
+    private var receivedAt: [String: Date] = [:]
     var lastShareError: String?
-    /// The last time this phone sent its changes to iCloud, and the last time it received the family's.
-    private(set) var lastSent: Date?
-    private(set) var lastReceived: Date?
+
+    var lastSuccess: Date? { (Array(sentAt.values) + Array(receivedAt.values)).max() }
+    var lastError: String? { problems.values.max { $0.date < $1.date }?.message }
+    /// For one baby: the last time this phone sent its changes to iCloud, received the family's, and what went wrong.
+    func sent(_ store: String?) -> Date? { store.flatMap { sentAt[$0] } }
+    func received(_ store: String?) -> Date? { store.flatMap { receivedAt[$0] } }
+    func sendingProblem(_ store: String?) -> String? { store.flatMap { problems[$0 + ".send"]?.message } }
+    func problem(_ store: String?) -> String? {
+        guard let store else { return lastError }
+        return ["send", "receive", "setup"].lazy.compactMap { self.problems[store + "." + $0]?.message }.first
+    }
 
     private var observer: NSObjectProtocol?
 
@@ -32,32 +45,38 @@ final class SyncStatus {
             guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
                     as? NSPersistentCloudKitContainer.Event, event.endDate != nil else { return }
             let error = event.error.map(SyncStatus.describe)
-            let end = event.endDate
-            let isSetup = event.type == .setup
-            let kind = event.type
-            Task { @MainActor in
-                if let error {
-                    SyncStatus.shared.lastError = error
-                } else if !isSetup {
-                    SyncStatus.shared.lastSuccess = end
-                    SyncStatus.shared.lastError = nil
-                    if kind == .export { SyncStatus.shared.lastSent = end }
-                    if kind == .import { SyncStatus.shared.lastReceived = end }
-                }
-            }
+            let end = event.endDate ?? .now
+            let store = event.storeIdentifier
+            let kind = switch event.type { case .export: "send"; case .import: "receive"; default: "setup" }
+            Task { @MainActor in SyncStatus.shared.note(kind, store, end, error) }
         }
     }
 
+    func note(_ kind: String, _ store: String, _ end: Date, _ error: String?) {
+        let key = store + "." + kind
+        if let error { problems[key] = Problem(message: error, date: end); return }
+        if problems[key] != nil { problems[key] = nil }
+        if kind == "send" { sentAt[store] = end }
+        if kind == "receive" { receivedAt[store] = end }
+    }
+
     nonisolated static func describe(_ error: Error) -> String {
-        let ck = error as? CKError ?? (error as NSError).userInfo[NSUnderlyingErrorKey] as? CKError
+        var ck = error as? CKError ?? (error as NSError).userInfo[NSUnderlyingErrorKey] as? CKError
+        // A batch fails as a whole; the reason is on the record that caused it.
+        if ck?.code == .partialFailure,
+           let reason = ck?.partialErrorsByItemID?.values.compactMap({ $0 as? CKError }).first(where: { $0.code != .batchRequestFailed }) {
+            ck = reason
+        }
         switch ck?.code {
         case .notAuthenticated: return tr("Sign in to iCloud in the Settings app to sync.", "سجّل الدخول إلى iCloud من تطبيق الإعدادات للمزامنة.")
-        case .quotaExceeded: return tr("Your iCloud storage is full.", "مساحة iCloud ممتلئة.")
+        case .quotaExceeded: return tr("iCloud storage is full. Family memories use the space of whoever sent the invite.", "مساحة iCloud ممتلئة. ذكريات العائلة تُحفظ في مساحة من أرسل الدعوة.")
         case .networkUnavailable, .networkFailure: return tr("Waiting for the internet.", "بانتظار الاتصال بالإنترنت.")
+        case .zoneNotFound, .userDeletedZone, .unknownItem: return tr("This family's data is no longer shared with this iCloud account. Ask for a new invite link.", "لم تعد بيانات هذه العائلة مشتركة مع حساب iCloud هذا. اطلب رابط دعوة جديدًا.")
         case .participantMayNeedVerification: return tr("Open the invite link again to confirm your iCloud account.", "افتح رابط الدعوة مرة أخرى لتأكيد حساب iCloud.")
         default:
-            let text = (error as NSError).localizedDescription
-            return text.isEmpty ? tr("iCloud sync paused. It will retry on its own.", "توقفت مزامنة iCloud مؤقتًا وستعيد المحاولة تلقائيًا.") : text
+            // The code is what tells one iCloud failure from another when a parent writes to support.
+            let e = (ck as NSError?) ?? error as NSError
+            return tr("iCloud sync paused. It will retry on its own.", "توقفت مزامنة iCloud مؤقتًا وستعيد المحاولة تلقائيًا.") + " (\(e.domain == CKErrorDomain ? "CK" : e.domain) \(e.code))"
         }
     }
 }
