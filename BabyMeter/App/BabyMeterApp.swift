@@ -71,7 +71,7 @@ struct BabyMeterApp: App {
                 }
             }
         }
-        .onChange(of: phase) { _, new in if new == .background { FamilyCheck.schedule() } }
+        .onChange(of: phase) { _, new in if new == .background { FamilyCheck.schedule(); FamilySender.finishSending() } }
         // A safety net for days when iCloud's own wake-up doesn't come.
         .backgroundTask(.appRefresh(FamilyCheck.id)) {
             await FamilyCheck.schedule()
@@ -112,22 +112,41 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        guard application.applicationState != .active else { completionHandler(.newData); return }
+        let alert = FamilyPush.isAlert(userInfo)
+        guard application.applicationState != .active else {
+            if alert { Task { @MainActor in _ = await FamilyRefresh.run() } }
+            completionHandler(.newData)
+            return
+        }
         Task { @MainActor in
-            await FamilyActivity.receive()
+            if alert {
+                // This push came for the family's alert, not for the sync engine: ask it to look.
+                let outcome = await FamilyRefresh.run(timeout: .seconds(20))
+                await FamilyActivity.receive(timeout: .milliseconds(10))
+                if outcome == .synced { await FamilyPush.withdraw() }
+            } else {
+                await FamilyActivity.receive()
+            }
             completionHandler(.newData)
         }
     }
 
     // Family updates show as a banner even while the app is open.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound, .badge]
+        // iCloud's short alert: the app is open and already fetching, so only the full one shows.
+        notification.request.content.categoryIdentifier == FamilyPush.category ? [] : [.banner, .list, .sound, .badge]
     }
 
     // Tapping a family update opens the very thing it is about.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
-        guard let id = info["family"] as? String else { return }
+        guard let id = info["family"] as? String else {
+            if response.notification.request.content.categoryIdentifier == FamilyPush.category {
+                await MainActor.run { AppState.shared.selectedTab = .memories }
+                _ = await FamilyRefresh.run()
+            }
+            return
+        }
         let uri = info["babyURI"] as? String
         await MainActor.run {
             let state = AppState.shared
@@ -239,7 +258,9 @@ struct RootView: View {
             guard phase == .active else { return }
             Task { await ShareIntake.run() }
             Task { await refreshAll() }
+            Task { await FamilyPush.withdraw(); await FamilyPush.update() }
         }
+        .onChange(of: state.languageVersion) { _, _ in Task { await FamilyPush.update() } }
         .onChange(of: store.isPremium) { _, _ in
             WidgetBridge.update(baby: activeBaby, isPremium: store.isPremium)
             ShareIntake.inform()
@@ -254,11 +275,9 @@ struct RootView: View {
                 }
             }
         }
-        .onChange(of: babies.count) { old, new in
-            // A baby shared with us just arrived: show it.
-            guard new > old, state.justJoinedFamily,
-                  let joined = babies.last(where: { Persistence.shared.isParticipant($0) }) else { return }
-            state.selectedBabyURI = joined.objectID.uriRepresentation().absoluteString
+        .onChange(of: babies.count, initial: true) { _, _ in
+            showFamilyBaby()
+            Task { await FamilyPush.update() }
         }
         .task(id: state.displayAuthor) {
             FamilyActivity.myAuthor = state.displayAuthor
@@ -266,6 +285,19 @@ struct RootView: View {
         }
         .task { await ShareIntake.run() }
         .task { await Account.verify(state: state) }
+    }
+
+    /// Shows a baby shared with this parent the first time it is on this phone, however long after the invite it
+    /// arrives. Otherwise a parent who already had their own copy stays on it, and what they add reaches nobody.
+    private func showFamilyBaby() {
+        guard !ScreenshotMode.isActive else { return }
+        var met = Set(UserDefaults.standard.stringArray(forKey: "family.met") ?? [])
+        let new = babies.map { ($0, $0.objectID.uriRepresentation().absoluteString) }
+            .filter { Persistence.shared.isParticipant($0.0) && !met.contains($0.1) }
+        guard let joined = new.last else { return }
+        met.formUnion(new.map(\.1))
+        UserDefaults.standard.set(Array(met), forKey: "family.met")
+        state.selectedBabyURI = joined.1
     }
 
     private func refreshAll() async {
@@ -415,6 +447,10 @@ struct BabySwitcherSheet: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(b.displayName).font(.serif(.title3)).foregroundStyle(Palette.ink)
                                     Text(b.age.text).font(.subheadline).foregroundStyle(Palette.inkSoft)
+                                    if Persistence.shared.isParticipant(b) {
+                                        Label(tr("Shared with the family", "مشترك مع العائلة"), systemImage: "person.2.fill")
+                                            .font(.caption.weight(.semibold)).foregroundStyle(Palette.sage)
+                                    }
                                 }
                                 Spacer()
                                 Button { editing = ObjectSheet(b) } label: {

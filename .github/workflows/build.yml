@@ -36,4 +36,4 @@ jobs:
             -scheme BabyMeterBabyGrowthAndMilestoneTracker \
             -destination "id=$DEVICE" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= DEVELOPMENT_TEAM= \
-            2>&1 | tee test.log | grep -E "PLUS|Test Case|error:|warning: .*(PlusStore|Settings)|TEST|Executed"
+            2>&1 | tee test.log | grep -E "PLUS|MERGE|Test Case|error:|warning: .*(PlusStore|Settings)|TEST|Executed"

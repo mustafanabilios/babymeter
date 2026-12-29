@@ -27,6 +27,8 @@ struct SettingsView: View {
     @State private var plusNotice: String?
     @State private var confirmStopSharing = false
     @State private var notificationsOn: Bool?
+    @State private var checking = false
+    @State private var report: FamilyCheckup.Report?
 
     private let persistence = Persistence.shared
 
@@ -182,6 +184,7 @@ struct SettingsView: View {
 
     private var familySection: some View {
         Section {
+            otherBabyNote
             if persistence.isParticipant(baby) {
                 participantRows
             } else if let share, share.publicPermission != .none || share.participants.count > 1 {
@@ -282,24 +285,83 @@ struct SettingsView: View {
         }
     }
 
+    @ViewBuilder
     private var syncRow: some View {
+        let status = SyncStatus.shared
+        let store = persistence.storeID(of: baby)
+        let problem = status.lastShareError ?? status.problem(store)
         HStack(spacing: 10) {
-            let status = SyncStatus.shared
-            Image(systemName: status.lastError == nil ? "checkmark.icloud" : "exclamationmark.icloud")
-                .foregroundStyle(status.lastError == nil ? Palette.sage : Palette.butter)
+            Image(systemName: problem == nil ? "checkmark.icloud" : "exclamationmark.icloud")
+                .foregroundStyle(problem == nil ? Palette.sage : Palette.butter)
             VStack(alignment: .leading, spacing: 2) {
-                if let error = status.lastShareError ?? status.lastError {
-                    Text(error).font(.footnote).foregroundStyle(Palette.inkSoft)
-                } else if let date = status.lastSuccess {
-                    Text(tr("Synced \(date.formatted(.relative(presentation: .named)))", "تمت المزامنة \(date.formatted(.relative(presentation: .named)))"))
-                        .font(.footnote).foregroundStyle(Palette.inkSoft)
-                    // Which way the last sync went: helps tell "not sent" from "not received" when sharing.
-                    Text(tr("Sent \(status.lastSent.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–") · Received \(status.lastReceived.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–")",
-                            "أُرسل \(status.lastSent.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–") · وصل \(status.lastReceived.map { $0.formatted(date: .omitted, time: .shortened) } ?? "–")"))
-                        .font(.caption2).foregroundStyle(Palette.inkFaint)
-                } else {
+                if let problem {
+                    Text(problem).font(.footnote).foregroundStyle(Palette.inkSoft)
+                } else if status.sent(store) == nil, status.received(store) == nil {
                     Text(tr("Syncing through iCloud", "المزامنة عبر iCloud")).font(.footnote).foregroundStyle(Palette.inkSoft)
                 }
+                // Which way the last sync went: helps tell "not sent" from "not received" when sharing.
+                if status.sent(store) != nil || status.received(store) != nil {
+                    Text(tr("Sent \(time(status.sent(store))) · Received \(time(status.received(store)))",
+                            "أُرسل \(time(status.sent(store))) · وصل \(time(status.received(store)))"))
+                        .font(.footnote).foregroundStyle(Palette.inkSoft)
+                }
+            }
+        }
+        Button {
+            guard !checking else { return }
+            checking = true
+            report = nil
+            Task { report = await FamilyCheckup.run(for: baby); checking = false }
+        } label: {
+            HStack {
+                Label(tr("Check the sync", "افحص المزامنة"), systemImage: "arrow.triangle.2.circlepath")
+                Spacer()
+                if checking { ProgressView() }
+            }
+        }
+        if let report { checkupRows(report, sendingProblem: status.sendingProblem(store)) }
+    }
+
+    private func time(_ date: Date?) -> String { date?.formatted(date: .omitted, time: .shortened) ?? "–" }
+
+    @ViewBuilder
+    private func checkupRows(_ r: FamilyCheckup.Report, sendingProblem: String?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let problem = r.problem {
+                Text(problem).foregroundStyle(Palette.alert)
+            } else {
+                Text(tr("Memories in iCloud: \(r.inCloud) · On this phone: \(r.here)", "الذكريات على iCloud: \(r.inCloud) · على هذا الجوال: \(r.here)"))
+                    .foregroundStyle(Palette.ink)
+                if r.matches {
+                    Text(tr("Everything matches. If something is still missing, it hasn't left the other phone: open BabyMeter there and run this check.",
+                            "كل شيء متطابق. إن كان هناك شيء ناقص فهو لم يخرج من الجوال الآخر: افتح بيبي ميتر هناك وشغّل هذا الفحص."))
+                }
+                if r.toReceive > 0 {
+                    Text(tr("Not on this phone yet: \(r.toReceive). Keep the app open on Wi-Fi for a few minutes.", "لم يصل إلى هذا الجوال بعد: \(r.toReceive). أبقِ التطبيق مفتوحًا على الواي فاي بضع دقائق."))
+                }
+                if r.onlyHere > 0 {
+                    Text(tr("Only on this phone: \(r.onlyHere). Not sent yet, or deleted on another phone.", "على هذا الجوال فقط: \(r.onlyHere). لم يُرسل بعد، أو حُذف من جوال آخر."))
+                    if let sendingProblem { Text(sendingProblem).foregroundStyle(Palette.alert) }
+                }
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Palette.inkSoft)
+    }
+
+    /// This parent has their own copy of a baby beside the family's: what they add to it reaches nobody.
+    @ViewBuilder
+    private var otherBabyNote: some View {
+        if !persistence.isParticipant(baby), let family = babies.first(where: { persistence.isParticipant($0) }) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(tr("You're on your own baby, \(baby.displayName). What you add here doesn't reach the family that shared \(family.displayName) with you.",
+                        "أنت الآن على طفلك أنت، \(baby.displayName). ما تضيفه هنا لا يصل إلى العائلة التي شاركتك \(family.displayName)."))
+                    .font(.footnote).foregroundStyle(Palette.inkSoft)
+                Button(tr("Switch to the family's \(family.displayName)", "انتقل إلى \(family.displayName) المشترك مع العائلة")) {
+                    state.selectedBabyURI = family.objectID.uriRepresentation().absoluteString
+                    dismiss()
+                }
+                .font(.subheadline.weight(.semibold))
             }
         }
     }
@@ -326,6 +388,7 @@ struct SettingsView: View {
                 (created, _) = try await persistence.shareBaby(baby, inviter: state.displayAuthor)
             }
             share = created
+            Task { await FamilyPush.update() }
             guard let url = created.url else {
                 shareError = tr("iCloud didn't return a link yet. Try again in a moment.", "لم يُرجع iCloud رابطًا بعد. حاول بعد لحظة.")
                 return

@@ -95,7 +95,13 @@ final class Persistence {
     func save() {
         let context = viewContext
         guard context.hasChanges else { return }
-        do { try context.save() } catch {
+        let touched = context.insertedObjects.union(context.updatedObjects).union(context.deletedObjects)
+        do {
+            try context.save()
+            // Read after saving: a new object's store is only on its permanent identifier.
+            let stores = Set(touched.compactMap { $0.objectID.persistentStore?.identifier })
+            Task { @MainActor in FamilySender.saved(in: stores) }
+        } catch {
             print("Save failed: \(error)")
             context.rollback()
         }
@@ -140,6 +146,15 @@ final class Persistence {
     /// True when this device is a participant (the baby was shared *with* us).
     func isParticipant(_ baby: Baby) -> Bool {
         sharedStore != nil && baby.objectID.persistentStore == sharedStore
+    }
+
+    /// Which of the two stores a baby lives in, as the sync engine names it in its events.
+    func storeID(of baby: Baby) -> String? { baby.objectID.persistentStore?.identifier }
+
+    /// The stores that hold a baby on this phone: the ones worth waiting for when syncing.
+    func storesInUse() -> Set<String> {
+        let babies = (try? viewContext.fetch(NSFetchRequest<Baby>(entityName: "Baby"))) ?? []
+        return Set(babies.compactMap(storeID))
     }
 
     func canEdit(_ object: NSManagedObject) -> Bool {

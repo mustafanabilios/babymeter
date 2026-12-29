@@ -47,9 +47,17 @@ private enum BabyMemo {
 enum DataClock {
     private(set) static var tick = 0
     private static var observer: NSObjectProtocol?
+    private static var mergeObserver: NSObjectProtocol?
 
     static func start(_ context: NSManagedObjectContext) {
         guard observer == nil else { return }
+        // Something arrived from iCloud. A moment added or deleted on another phone changes the baby's list, not the
+        // baby itself, so Core Data doesn't reliably tell the screens that show that list.
+        mergeObserver = NotificationCenter.default.addObserver(forName: NSManagedObjectContext.didMergeChangesObjectIDsNotification,
+                                                               object: context, queue: nil) { [weak context] _ in
+            tick &+= 1
+            for case let baby as Baby in context?.registeredObjects ?? [] where !baby.isDeleted { baby.objectWillChange.send() }
+        }
         observer = NotificationCenter.default.addObserver(forName: .NSManagedObjectContextObjectsDidChange, object: context, queue: nil) { _ in
             tick &+= 1
             NotificationCenter.default.post(name: .babyMeterDataChanged, object: nil)
