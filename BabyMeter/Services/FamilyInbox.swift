@@ -211,12 +211,14 @@ final class FamilyInbox {
         // iCloud under that name was saved somewhere else, so it counts as the family's.
         let titles = Set(ParentRole.allCases.flatMap(\.titles))
         let arrivals = FamilyArrivals.all
+        let foreign = FamilyArrivals.foreign
 
         /// The name of the family member who saved it, or nil when it was this parent (or unknown).
         func other(_ name: String?, _ object: NSManagedObject? = nil) -> String? {
             let n = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if n.isEmpty { return nil }
             if !mine.contains(n) { return n }
+            if let object, foreign.contains(object.cacheKey) { return n }
             guard titles.contains(n), let object, arrivals[object.cacheKey] != nil else { return nil }
             return n
         }
@@ -326,6 +328,15 @@ enum FamilyArrivals {
     private static let key = "inbox.arrivals"
 
     static var all: [String: Date] { UserDefaults.standard.dictionary(forKey: key) as? [String: Date] ?? [:] }
+
+    /// Saved with another person's iCloud account, whatever name it carries.
+    static var foreign: Set<String> { Set(UserDefaults.standard.stringArray(forKey: "inbox.foreign") ?? []) }
+
+    static func addForeign(_ objects: [NSManagedObject]) {
+        guard !objects.isEmpty else { return }
+        let list = (UserDefaults.standard.stringArray(forKey: "inbox.foreign") ?? []) + objects.map(\.cacheKey)
+        UserDefaults.standard.set(Array(list.suffix(400)), forKey: "inbox.foreign")
+    }
 
     static func add(_ objects: [NSManagedObject]) {
         guard !objects.isEmpty else { return }

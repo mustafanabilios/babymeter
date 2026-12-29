@@ -180,6 +180,12 @@ final class FamilyActivity: @unchecked Sendable {
                 }
             }
             FamilyArrivals.add(arrived)
+            // Who really saved each one, by iCloud account: two parents can go by the very same name.
+            // (Never on the main thread: see `SyncStatus.start`.)
+            FamilyArrivals.addForeign(arrived.filter { object in
+                guard let creator = persistence.container.record(for: object.objectID)?.creatorUserRecordID?.recordName else { return false }
+                return creator != CKCurrentUserDefaultName
+            })
             if imported { Task { @MainActor in FamilyInbox.shared.scheduleRefresh() } }
         }
     }

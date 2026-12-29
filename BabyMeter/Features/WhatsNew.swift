@@ -19,9 +19,9 @@ struct ReleaseNotes {
 
     static let current = ReleaseNotes(version: "2.2.2", items: [
         Item(symbol: "arrow.triangle.2.circlepath.icloud", tint: Palette.sage,
-             title: LText("Family sync you can check", "مزامنة العائلة صارت أوضح"),
-             detail: LText("What the other parent adds or deletes shows up by itself, and Family & settings can now compare this phone with iCloud.",
-                           "ما يضيفه أو يحذفه شريكك يظهر لوحده، وفي العائلة والإعدادات فحص يقارن هذا الجوال مع iCloud.")),
+             title: LText("Family news, sooner", "جديد العائلة يصلك أسرع"),
+             detail: LText("Photos keep sending after you leave the app, and iCloud alerts you even when BabyMeter is closed. Family & settings can check the sync.",
+                           "الصور تكمل إرسالها بعد خروجك، ويصلك تنبيه من iCloud حتى والتطبيق مغلق. وفي العائلة والإعدادات فحص للمزامنة.")),
         Item(symbol: "ticket", tint: Palette.clay,
              title: LText("Codes open Plus right away", "الرمز يفعّل بلس فورًا"),
              detail: LText("Redeem a code and Plus is on at once. If yours didn't work before, it's active now.",

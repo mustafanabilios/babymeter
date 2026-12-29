@@ -388,6 +388,7 @@ struct SettingsView: View {
                 (created, _) = try await persistence.shareBaby(baby, inviter: state.displayAuthor)
             }
             share = created
+            Task { await FamilyPush.update() }
             guard let url = created.url else {
                 shareError = tr("iCloud didn't return a link yet. Try again in a moment.", "لم يُرجع iCloud رابطًا بعد. حاول بعد لحظة.")
                 return

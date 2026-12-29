@@ -89,3 +89,26 @@ final class FamilyMergeTests: XCTestCase {
         XCTAssertNil(status.problem("family"))
     }
 }
+
+/// Two parents who use the same name on both phones still hear about each other's additions.
+@MainActor
+final class FamilyNoticeTests: XCTestCase {
+    func testSameNameFromAnotherAccountIsNews() throws {
+        let p = Persistence.shared
+        let baby = p.newBaby()
+        baby.name = "Notice"
+        let m = p.make(Moment.self, for: baby)
+        m.uuid = UUID(); m.date = .now; m.baby = baby
+        m.createdAt = .now.addingTimeInterval(5); m.createdBy = "Mustafa"
+        FamilyActivity.myAuthor = "Mustafa"
+        p.save()
+        defer { p.delete(baby) }
+        let id = "moment-" + m.uuid!.uuidString
+        FamilyInbox.shared.refresh()
+        XCTAssertNil(FamilyInbox.shared.update(id: id), "My own addition is not news")
+        FamilyArrivals.addForeign([m])
+        FamilyInbox.shared.refresh()
+        XCTAssertNotNil(FamilyInbox.shared.update(id: id))
+        XCTAssertTrue(FamilyInbox.shared.unreadIDs.contains(id))
+    }
+}

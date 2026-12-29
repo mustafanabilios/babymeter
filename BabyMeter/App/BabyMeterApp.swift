@@ -71,7 +71,7 @@ struct BabyMeterApp: App {
                 }
             }
         }
-        .onChange(of: phase) { _, new in if new == .background { FamilyCheck.schedule() } }
+        .onChange(of: phase) { _, new in if new == .background { FamilyCheck.schedule(); FamilySender.finishSending() } }
         // A safety net for days when iCloud's own wake-up doesn't come.
         .backgroundTask(.appRefresh(FamilyCheck.id)) {
             await FamilyCheck.schedule()
@@ -110,22 +110,41 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        guard application.applicationState != .active else { completionHandler(.newData); return }
+        let alert = FamilyPush.isAlert(userInfo)
+        guard application.applicationState != .active else {
+            if alert { Task { @MainActor in _ = await FamilyRefresh.run() } }
+            completionHandler(.newData)
+            return
+        }
         Task { @MainActor in
-            await FamilyActivity.receive()
+            if alert {
+                // This push came for the family's alert, not for the sync engine: ask it to look.
+                let outcome = await FamilyRefresh.run(timeout: .seconds(20))
+                await FamilyActivity.receive(timeout: .milliseconds(10))
+                if outcome == .synced { await FamilyPush.withdraw() }
+            } else {
+                await FamilyActivity.receive()
+            }
             completionHandler(.newData)
         }
     }
 
     // Family updates show as a banner even while the app is open.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound, .badge]
+        // iCloud's short alert: the app is open and already fetching, so only the full one shows.
+        notification.request.content.categoryIdentifier == FamilyPush.category ? [] : [.banner, .list, .sound, .badge]
     }
 
     // Tapping a family update opens the very thing it is about.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
-        guard let id = info["family"] as? String else { return }
+        guard let id = info["family"] as? String else {
+            if response.notification.request.content.categoryIdentifier == FamilyPush.category {
+                await MainActor.run { AppState.shared.selectedTab = .memories }
+                _ = await FamilyRefresh.run()
+            }
+            return
+        }
         let uri = info["babyURI"] as? String
         await MainActor.run {
             let state = AppState.shared
@@ -234,7 +253,9 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task { await refreshAll() }
+            Task { await FamilyPush.withdraw(); await FamilyPush.update() }
         }
+        .onChange(of: state.languageVersion) { _, _ in Task { await FamilyPush.update() } }
         .onChange(of: store.isPremium) { _, _ in WidgetBridge.update(baby: activeBaby, isPremium: store.isPremium) }
         .onReceive(NotificationCenter.default.publisher(for: .babyMeterShareAccepted)) { note in
             Task {
@@ -245,7 +266,10 @@ struct RootView: View {
                 }
             }
         }
-        .onChange(of: babies.count, initial: true) { _, _ in showFamilyBaby() }
+        .onChange(of: babies.count, initial: true) { _, _ in
+            showFamilyBaby()
+            Task { await FamilyPush.update() }
+        }
         .task(id: state.displayAuthor) {
             FamilyActivity.myAuthor = state.displayAuthor
             FamilyInbox.shared.refresh()
