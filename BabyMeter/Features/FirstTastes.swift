@@ -42,7 +42,7 @@ struct FirstTastesView: View {
                         if !diary.reacted.isEmpty { reacted(diary) }
                         if let w = diary.watching() { watchCard(w.record, day: w.day).reveal(1) }
                         if months >= 6 || !diary.tried.isEmpty { ideas(diary).reveal(2) }
-                        allergens(diary).reveal(3)
+                        allergens(diary).reveal(3).id("allergens")
                         library(diary).reveal(4)
                         notYet.id("wait")
                         mealtime
@@ -60,6 +60,8 @@ struct FirstTastesView: View {
                     try? await Task.sleep(for: .seconds(1))
                     if ScreenshotMode.scrollToEnd { proxy.scrollTo("end", anchor: .bottom) }
                     if ScreenshotMode.demoScreen == "food" { opened = FoodCatalog.food("peanut") }
+                    if ScreenshotMode.demoScreen == "foodreaction" { reacting = baby.foodList.first.map { ObjectSheet($0) } }
+                    if ScreenshotMode.demoScreen == "foodallergens" { proxy.scrollTo("allergens", anchor: .top) }
                     if ScreenshotMode.demoScreen == "foodlist" { proxy.scrollTo("library", anchor: .top) }
                 }
             }
@@ -180,7 +182,7 @@ struct FirstTastesView: View {
     private func watchCard(_ r: FoodDiary.Record, day: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
-                FoodBlob(emoji: FoodCatalog.food(r.id)?.emoji ?? "🍽️", tint: Palette.butterSoft, size: 52)
+                FoodBlob(emoji: FoodCatalog.food(r.id)?.emoji ?? "🍽️", tint: Palette.surface, size: 52)
                 VStack(alignment: .leading, spacing: 3) {
                     Eyebrow(text: tr("New food · day \(day) of \(FoodDiary.watchDays)", "طعام جديد · اليوم \(day) من \(FoodDiary.watchDays)"), tint: Palette.butter)
                     Text(FoodCatalog.name(r.id)).font(.serif(.title3)).foregroundStyle(Palette.ink)
@@ -765,7 +767,7 @@ struct ReactionSheet: View {
                 }
             }
         }
-        .onAppear { picked = Set(log.foodReactions) }
+        .onAppear { picked = ScreenshotMode.demoScreen == "foodreaction" ? [.hives, .vomiting] : Set(log.foodReactions) }
     }
 
     private var question: String {

@@ -191,8 +191,8 @@ struct SearchView: View {
         }
         if !results.moments.isEmpty || !results.firsts.isEmpty { memories }
         if !results.milestones.isEmpty { milestones }
-        if !results.articles.isEmpty { guide }
         if !results.foods.isEmpty { foods }
+        if !results.articles.isEmpty { guide }
         if !results.play.isEmpty { play }
     }
 

@@ -62,6 +62,9 @@ private struct VisitReportPage: View {
         .foregroundStyle(Color(red: 0.13, green: 0.19, blue: 0.31))
     }
 
+    /// Arabic lines that begin with a bullet, a number or a date must still run from the right.
+    private func line(_ s: String) -> String { L10n.isArabic ? "\u{200F}" + s : s }
+
     // MARK: Blocks
 
     private var header: some View {
@@ -176,7 +179,7 @@ private struct VisitReportPage: View {
         return block(tr("Foods", "الأطعمة")) {
             Text(tr("\(diary.tried.count) tried since \(since)", "\(diary.tried.count) منذ \(since)"))
             Text(allergens)
-            ForEach(reactions, id: \.self) { Text($0).bold() }
+            ForEach(reactions, id: \.self) { Text(line($0)).bold() }
         }
     }
 
@@ -187,7 +190,7 @@ private struct VisitReportPage: View {
                 Text(tr("None marked \"not yet\" for this age.", "لا مهارات مؤشّر عليها «ليس بعد» لهذا العمر.")).foregroundStyle(Color(white: 0.5))
             } else {
                 ForEach(list.prefix(7)) { m in
-                    Text("• \(m.text.text) (\(tr("by", "بعمر")) \(Milestones.label(m.months)))")
+                    Text(line("• \(m.text.text) (\(tr("by", "بعمر")) \(Milestones.label(m.months)))"))
                 }
                 if list.count > 7 { Text(tr("and \(list.count - 7) more", "و\(list.count - 7) غيرها")).foregroundStyle(Color(white: 0.45)) }
             }
@@ -207,11 +210,13 @@ private struct VisitReportPage: View {
             } else {
                 let temps = items.filter { $0.healthKind == .temperature }
                 if let max = temps.max(by: { $0.amount < $1.amount }) {
-                    Text(tr("Highest temperature \(TempUnit.text(max.amount)), \(temps.count) readings", "أعلى حرارة \(TempUnit.text(max.amount))، \(temps.count) قياسات"))
+                    let readings = Count.make(temps.count, "reading", "readings", "قياس واحد", "قياسان", "قياسات", "قياسًا")
+                    Text(line(tr("Highest temperature \(TempUnit.text(max.amount)), \(readings)", "أعلى حرارة \(TempUnit.text(max.amount))، \(readings)")))
                         .bold()
                 }
                 ForEach(items.filter { $0.healthKind != .temperature }.prefix(9), id: \.objectID) { log in
-                    Text("• \((log.start ?? .now).formatted(.dateTime.day().month(.abbreviated).hour().minute()))  \(log.healthTitle)")
+                    let when: String = (log.start ?? .now).formatted(.dateTime.day().month(.abbreviated).hour().minute())
+                    Text(line("• \(when)  \(log.healthTitle)"))
                         .lineLimit(2)
                 }
             }
@@ -225,7 +230,7 @@ private struct VisitReportPage: View {
                 Text(tr("No questions written down.", "لا أسئلة مكتوبة.")).foregroundStyle(Color(white: 0.5))
             } else {
                 ForEach(Array(open.prefix(10).enumerated()), id: \.offset) { i, q in
-                    Text("\(i + 1). \(q.detail ?? "")").lineLimit(3)
+                    Text(line("\(i + 1). \(q.detail ?? "")")).lineLimit(3)
                 }
             }
         }

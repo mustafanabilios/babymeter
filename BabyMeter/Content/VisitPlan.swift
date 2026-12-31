@@ -132,9 +132,11 @@ enum TempUnit {
     static var usesFahrenheit: Bool { Locale.current.measurementSystem == .us }
 
     static func text(_ celsius: Double) -> String {
-        usesFahrenheit
+        let t = usesFahrenheit
             ? String(format: "%.1f°F", celsius * 9 / 5 + 32)
             : String(format: "%.1f°C", celsius)
+        // Kept in one piece inside an Arabic sentence, or the sign and the number trade places.
+        return L10n.isArabic ? "\u{2066}\(t)\u{2069}" : t
     }
 
     static func toCelsius(_ value: Double) -> Double { usesFahrenheit ? (value - 32) * 5 / 9 : value }

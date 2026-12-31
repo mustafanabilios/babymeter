@@ -691,7 +691,7 @@ struct DoctorVisitCard: View {
                 }
                 if baby.isSickDay {
                     if let t = baby.lastTemperature, let at = t.start {
-                        Text(tr("\(TempUnit.text(t.amount)) \(HealthLog.ago(at))", "\(TempUnit.text(t.amount)) \(HealthLog.ago(at))"))
+                        Text(tr("\(TempUnit.text(t.amount)) \(HealthLog.ago(at))", "\u{200F}\(TempUnit.text(t.amount)) \(HealthLog.ago(at))"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(t.amount >= FeverAdvice.feverC ? Palette.alert : Palette.ink)
                     }
