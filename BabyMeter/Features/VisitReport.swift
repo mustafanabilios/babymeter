@@ -107,8 +107,8 @@ private struct VisitReportPage: View {
                     let unit = m == .weight ? tr("kg", "كغ") : tr("cm", "سم")
                     if v > 0 {
                         let p = baby.percentile(v, m, on: date).map { Int($0.rounded()) }
-                        Text("\(m.title.text): \(String(format: "%.1f", v)) \(unit)"
-                             + (p.map { "  ·  " + tr("\(WHOGrowth.ordinal($0)) percentile", "المئين \($0)") } ?? ""))
+                        let place: String = p.map { "  ·  " + tr("\(WHOGrowth.ordinal($0)) percentile", "المئين \($0)") } ?? ""
+                        Text("\(m.title.text): \(String(format: "%.1f", v)) \(unit)" + place)
                     }
                 }
                 if age.usesCorrectedAge {
@@ -160,15 +160,19 @@ private struct VisitReportPage: View {
 
     private var foods: some View {
         let diary = baby.foodDiary
-        let allergens = Allergen.allCases.filter { diary.status($0) != .new }
+        let comma = L10n.isArabic ? "، " : ", "
+        let since: String = (diary.start ?? .now).formatted(date: .abbreviated, time: .omitted)
+        let offered: [String] = Allergen.allCases.filter { diary.status($0) != .new }.map { $0.title.text }
+        let allergens: String = offered.isEmpty ? tr("No common allergens yet.", "لا مسببات حساسية شائعة بعد.")
+            : tr("Allergens offered: ", "مسببات حساسية قُدّمت: ") + offered.joined(separator: comma)
+        let reactions: [String] = diary.reacted.prefix(4).map { r in
+            let seen = r.reactions.map { $0.title.text }.joined(separator: comma)
+            return "• " + FoodCatalog.name(r.id) + ": " + seen
+        }
         return block(tr("Foods", "الأطعمة")) {
-            Text(tr("\(diary.tried.count) tried since \((diary.start ?? .now).formatted(date: .abbreviated, time: .omitted))",
-                    "\(diary.tried.count) منذ \((diary.start ?? .now).formatted(date: .abbreviated, time: .omitted))"))
-            Text(allergens.isEmpty ? tr("No common allergens yet.", "لا مسببات حساسية شائعة بعد.")
-                 : tr("Allergens offered: ", "مسببات حساسية قُدّمت: ") + allergens.map(\.title.text).joined(separator: L10n.isArabic ? "، " : ", "))
-            ForEach(diary.reacted.prefix(4), id: \.id) { r in
-                Text("• \(FoodCatalog.name(r.id)): \(r.reactions.map(\.title.text).joined(separator: L10n.isArabic ? "، " : ", "))").bold()
-            }
+            Text(tr("\(diary.tried.count) tried since \(since)", "\(diary.tried.count) منذ \(since)"))
+            Text(allergens)
+            ForEach(reactions, id: \.self) { Text($0).bold() }
         }
     }
 

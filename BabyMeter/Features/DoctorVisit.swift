@@ -88,10 +88,8 @@ enum HealthLog {
         if minutes < 60 { return tr("\(minutes) min ago", "قبل \(Count.make(minutes, "", "", "دقيقة", "دقيقتين", "دقائق", "دقيقة"))") }
         let h = minutes / 60, m = minutes % 60
         let hours = Count.make(h, "", "", "ساعة", "ساعتين", "ساعات", "ساعة")
-        if h < 24 {
-            return m == 0 ? tr("\(h) h ago", "قبل \(hours)")
-                : tr("\(h) h \(m) min ago", "قبل \(hours) و\(Count.make(m, "", "", "دقيقة", "دقيقتين", "دقائق", "دقيقة"))")
-        }
+        let rest = Count.make(m, "", "", "دقيقة", "دقيقتين", "دقائق", "دقيقة")
+        if h < 24 { return m == 0 ? tr("\(h) h ago", "قبل \(hours)") : tr("\(h) h \(m) min ago", "قبل \(hours) و\(rest)") }
         return date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 }
@@ -670,6 +668,15 @@ struct DoctorVisitCard: View {
     @ObservedObject var baby: Baby
     @Environment(AppState.self) private var state
 
+    private func questionsLine(_ n: Int) -> String {
+        if n == 0 {
+            return tr("Add questions as they come up, then share a one-page report with the doctor.",
+                      "أضف أسئلتك وقت ما تخطر لك، ثم شارك تقريرًا من صفحة واحدة مع الطبيب.")
+        }
+        let count = Count.make(n, "question", "questions", "سؤال واحد جاهز", "سؤالان جاهزان", "أسئلة جاهزة", "سؤالًا جاهزًا")
+        return tr("\(count) ready for the visit", "\(count) للزيارة")
+    }
+
     var body: some View {
         Button { Haptics.tap(); state.showDoctorVisit = true } label: {
             VStack(alignment: .leading, spacing: 12) {
@@ -701,10 +708,7 @@ struct DoctorVisitCard: View {
                     Text(next.visit.title.text)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Palette.ink)
-                    let open = baby.openQuestions.count
-                    Text(open == 0 ? tr("Add questions as they come up, then share a one-page report with the doctor.",
-                                        "أضف أسئلتك وقت ما تخطر لك، ثم شارك تقريرًا من صفحة واحدة مع الطبيب.")
-                                   : tr("\(Count.make(open, "question", "questions", "", "", "", "")) ready for the visit", "\(Count.make(open, "", "", "سؤال واحد جاهز", "سؤالان جاهزان", "أسئلة جاهزة", "سؤالًا جاهزًا")) للزيارة"))
+                    Text(questionsLine(baby.openQuestions.count))
                         .font(.footnote)
                         .foregroundStyle(Palette.inkSoft)
                         .multilineTextAlignment(.leading)

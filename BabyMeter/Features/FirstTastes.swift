@@ -101,10 +101,7 @@ struct FirstTastesView: View {
             PlateView(foods: diary.list.compactMap { FoodCatalog.food($0.id)?.emoji }, pops: pops)
                 .frame(height: 230)
             VStack(spacing: 4) {
-                Text(diary.tried.isEmpty
-                     ? tr("\(baby.displayName)'s plate is waiting", "صحن \(baby.displayName) بانتظار أول لقمة")
-                     : tr("\(Count.make(diary.tried.count, "food", "foods", "", "", "", "")) on \(baby.displayName)'s plate",
-                          "\(Count.make(diary.tried.count, "", "", "طعام واحد", "طعامان", "أطعمة", "طعامًا")) في صحن \(baby.displayName)"))
+                Text(plateTitle(diary.tried.count))
                     .font(.serif(.title2))
                     .foregroundStyle(Palette.ink)
                     .contentTransition(.numericText())
@@ -117,6 +114,17 @@ struct FirstTastesView: View {
             .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func plateTitle(_ n: Int) -> String {
+        let name = baby.displayName
+        if n == 0 { return tr("\(name)'s plate is waiting", "صحن \(name) بانتظار أول لقمة") }
+        let count = Count.make(n, "food", "foods", "طعام واحد", "طعامان", "أطعمة", "طعامًا")
+        return tr("\(count) on \(name)'s plate", "\(count) في صحن \(name)")
+    }
+
+    private static func list(_ reactions: [FoodReaction]) -> String {
+        reactions.map { $0.title.text }.joined(separator: L10n.isArabic ? "، " : ", ")
     }
 
     // MARK: Ready?
@@ -213,7 +221,7 @@ struct FirstTastesView: View {
                         Text(FoodCatalog.food(r.id)?.emoji ?? "🍽️")
                         VStack(alignment: .leading, spacing: 1) {
                             Text(FoodCatalog.name(r.id)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
-                            Text(r.reactions.map(\.title.text).joined(separator: L10n.isArabic ? "، " : ", ")).font(.footnote).foregroundStyle(Palette.inkSoft)
+                            Text(Self.list(r.reactions)).font(.footnote).foregroundStyle(Palette.inkSoft)
                         }
                         .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
@@ -649,6 +657,12 @@ struct FoodSheet: View {
         .background(soft.opacity(0.85), in: RoundedRectangle(cornerRadius: Metrics.smallRadius, style: .continuous))
     }
 
+    private func who(_ log: CareLog) -> String {
+        let seen: [String] = log.foodReactions.map { $0.title.text }
+        let author: String = log.createdBy.map(FamilyNames.shown) ?? ""
+        return ([author] + seen).filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     @ViewBuilder
     private var history: some View {
         let logs = baby.foodList.filter { $0.foodID == food.id }
@@ -660,9 +674,7 @@ struct FoodSheet: View {
                         Text(log.liking?.emoji ?? "•")
                         VStack(alignment: .leading, spacing: 1) {
                             Text((log.start ?? .now).longText).font(.subheadline).foregroundStyle(Palette.ink)
-                            let seen = log.foodReactions.map(\.title.text).joined(separator: L10n.isArabic ? "، " : ", ")
-                            Text([log.createdBy.map(FamilyNames.shown) ?? "", seen].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(seen.isEmpty ? Palette.inkFaint : Palette.alert)
+                            Text(who(log)).font(.caption).foregroundStyle(log.foodReactions.isEmpty ? Palette.inkFaint : Palette.alert)
                         }
                         Spacer(minLength: 0)
                         Menu {
