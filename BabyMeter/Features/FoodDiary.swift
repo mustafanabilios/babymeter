@@ -7,7 +7,13 @@ import Foundation
 enum Liking: Int, CaseIterable, Identifiable {
     case notYet = 1, okay = 2, loved = 3
     var id: Int { rawValue }
-    var emoji: String { switch self { case .notYet: "😖"; case .okay: "😐"; case .loved: "😋" } }
+    var emoji: String {
+        switch self {
+        case .notYet: "😖"
+        case .okay: "😐"
+        case .loved: "😋"
+        }
+    }
     var title: LText {
         switch self {
         case .notYet: LText("Not yet", "ليس بعد")

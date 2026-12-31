@@ -131,8 +131,12 @@ private struct VisitReportPage: View {
         // Averaged over the days that were logged: two days of notes divided by seven would look like a baby who hardly eats.
         let days = max(1, Set(logs.compactMap { $0.start.map(Calendar.current.startOfDay(for:)) }).count)
         func perDay(_ k: CareKind) -> Double { Double(logs.filter { $0.kind == k.rawValue }.count) / Double(days) }
-        let sleep = logs.filter { $0.kind == CareKind.sleep.rawValue }
-            .reduce(0.0) { $0 + (($1.end ?? $1.start ?? .now).timeIntervalSince($1.start ?? .now)) } / 3600 / Double(days)
+        var slept: TimeInterval = 0
+        for log in logs where log.kind == CareKind.sleep.rawValue {
+            guard let from = log.start else { continue }
+            slept += (log.end ?? from).timeIntervalSince(from)
+        }
+        let sleep: Double = slept / 3600 / Double(days)
         return block(tr("Last 7 days, per day logged", "آخر 7 أيام، لكل يوم مسجّل")) {
             if logs.isEmpty {
                 Text(tr("Feeds, diapers and sleep were not logged.", "لم تُسجّل الرضعات والحفاضات والنوم.")).foregroundStyle(Color(white: 0.5))

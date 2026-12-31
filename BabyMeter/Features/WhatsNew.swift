@@ -17,25 +17,27 @@ struct ReleaseNotes {
     let version: String
     let items: [Item]
 
-    static let current = ReleaseNotes(version: "2.3", items: [
-        Item(symbol: "fork.knife", tint: Palette.clay,
+    static let current: ReleaseNotes = {
+        var items: [Item] = []
+        items.append(Item(symbol: "fork.knife", tint: Palette.clay,
              title: LText("First tastes", "أول الأطعمة"),
              detail: LText("What to offer next, how to serve it safely at this age, and which foods can cause an allergy. One tap saves each taste.",
-                           "ماذا تقدّم بعدها، وكيف تقدّمه بأمان بهذا العمر، وأي الأطعمة قد تسبب حساسية. وضغطة واحدة تحفظ كل تجربة.")),
-    ] + (sharesFromOtherApps ? [
-        Item(symbol: "square.and.arrow.up", tint: Palette.sky,
-             title: LText("Share to BabyMeter", "شارك إلى BabyMeter"),
-             detail: LText("In Photos, WhatsApp or any app, tap Share and choose BabyMeter. Save it as a moment or a first, on the day it was taken.",
-                           "من الصور أو واتساب أو أي تطبيق، اضغط مشاركة واختر BabyMeter. احفظها كلحظة أو أول مرة، بتاريخ يوم التقاطها.")),
-    ] : []) + [
-        Item(symbol: "ruler", tint: Palette.sage,
+                           "ماذا تقدّم بعدها، وكيف تقدّمه بأمان بهذا العمر، وأي الأطعمة قد تسبب حساسية. وضغطة واحدة تحفظ كل تجربة.")))
+        if sharesFromOtherApps {
+            items.append(Item(symbol: "square.and.arrow.up", tint: Palette.sky,
+                 title: LText("Share to BabyMeter", "شارك إلى BabyMeter"),
+                 detail: LText("In Photos, WhatsApp or any app, tap Share and choose BabyMeter. Save it as a moment or a first, on the day it was taken.",
+                               "من الصور أو واتساب أو أي تطبيق، اضغط مشاركة واختر BabyMeter. احفظها كلحظة أو أول مرة، بتاريخ يوم التقاطها.")))
+        }
+        items.append(Item(symbol: "ruler", tint: Palette.sage,
              title: LText("Growth for babies born early", "نمو الأطفال المولودين مبكرًا"),
              detail: LText("Growth curves now use the corrected age until 24 months, the way pediatricians read them.",
-                           "منحنيات النمو تستخدم الآن العمر المصحّح حتى 24 شهرًا، كما يقرؤها أطباء الأطفال.")),
-        Item(symbol: "sparkles", tint: Palette.lilac,
+                           "منحنيات النمو تستخدم الآن العمر المصحّح حتى 24 شهرًا، كما يقرؤها أطباء الأطفال.")))
+        items.append(Item(symbol: "sparkles", tint: Palette.lilac,
              title: LText("Polishing up the app", "لمسات على التطبيق"),
-             detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")),
-    ])
+             detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")))
+        return ReleaseNotes(version: "2.3", items: items)
+    }()
 
     /// The share sheet comes with builds that carry its extension.
     private static let sharesFromOtherApps = Bundle.main.builtInPlugInsURL

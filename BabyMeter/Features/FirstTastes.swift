@@ -198,8 +198,8 @@ struct FirstTastesView: View {
                 .font(.subheadline)
                 .foregroundStyle(Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            if let log = log(r.lastLog) {
-                Button { Haptics.tap(); reacting = ObjectSheet(log) } label: {
+            if let taste = entry(r.lastLog) {
+                Button { Haptics.tap(); reacting = ObjectSheet(taste) } label: {
                     Label(tr("I noticed something", "لاحظت شيئًا"), systemImage: "exclamationmark.bubble")
                 }
                 .buttonStyle(SoftButtonStyle(tint: Palette.alert))
@@ -208,7 +208,7 @@ struct FirstTastesView: View {
         .card(padding: 18, fill: Palette.butterSoft.opacity(0.75))
     }
 
-    private func log(_ id: NSManagedObjectID) -> CareLog? { baby.foodList.first { $0.objectID == id } }
+    private func entry(_ id: NSManagedObjectID) -> CareLog? { baby.foodList.first { $0.objectID == id } }
 
     private func reacted(_ diary: FoodDiary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -312,8 +312,7 @@ struct FirstTastesView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 98)
                         .padding(.horizontal, 6)
-                        .background(status == .regular ? Palette.sageSoft : status == .reacted ? Palette.alertSoft : Palette.surface.opacity(0.86),
-                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(ground(status), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 0.5))
                     }
                     .buttonStyle(.pressable)
@@ -348,7 +347,20 @@ struct FirstTastesView: View {
     }
 
     private func color(_ s: FoodDiary.Status) -> Color {
-        switch s { case .new: Palette.inkFaint; case .started: Palette.butter; case .regular: Palette.sage; case .reacted: Palette.alert }
+        switch s {
+        case .new: Palette.inkFaint
+        case .started: Palette.butter
+        case .regular: Palette.sage
+        case .reacted: Palette.alert
+        }
+    }
+
+    private func ground(_ s: FoodDiary.Status) -> Color {
+        switch s {
+        case .new, .started: Palette.surface.opacity(0.86)
+        case .regular: Palette.sageSoft
+        case .reacted: Palette.alertSoft
+        }
     }
 
     // MARK: All foods
@@ -593,7 +605,7 @@ struct FoodSheet: View {
             HStack {
                 Text(saved == nil ? tr("How did it go?", "كيف كانت؟") : tr("Saved", "حُفظت")).font(.headline).foregroundStyle(Palette.ink)
                 Spacer()
-                DatePicker("", selection: $date, in: baby.birth...max(baby.birth, .now), displayedComponents: .date)
+                DatePicker("", selection: $date, in: baby.birth...max(baby.birth, Date.now), displayedComponents: .date)
                     .labelsHidden()
                     .disabled(saved != nil)
                     .accessibilityLabel(tr("Day of the taste", "يوم التجربة"))
@@ -613,7 +625,7 @@ struct FoodSheet: View {
                     .allowsHitTesting(saved == nil)
                 }
             }
-            Text(saved == .notYet || (saved == nil && diary.tried[food.id]?.liking == .notYet)
+            Text(refused(diary)
                  ? tr("Normal. Many babies need 8 to 10 tries before they accept a food. Offer it again another day.", "أمر طبيعي. كثير من الأطفال يحتاجون 8 إلى 10 محاولات ليتقبلوا طعامًا. قدّمه في يوم آخر.")
                  : tr("One tap saves it for the whole family.", "ضغطة واحدة تحفظها لكل العائلة."))
                 .font(.footnote)
@@ -621,6 +633,11 @@ struct FoodSheet: View {
         }
         .card(padding: 18)
         .animation(Motion.fluid, value: saved)
+    }
+
+    private func refused(_ diary: FoodDiary) -> Bool {
+        if let saved { return saved == .notYet }
+        return diary.tried[food.id]?.liking == .notYet
     }
 
     private func save(_ l: Liking, _ diary: FoodDiary) {
