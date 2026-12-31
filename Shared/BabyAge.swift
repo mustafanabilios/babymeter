@@ -59,6 +59,12 @@ struct BabyAge: Equatable {
         usesCorrectedAge ? Double(correctedDays) / 30.4375 : monthsDecimal
     }
 
+    /// The age to read a growth curve at: corrected until 24 months for a baby born early, like the milestones.
+    /// Nil before the due date, when these curves don't apply yet.
+    var growthMonths: Double? {
+        usesCorrectedAge && days < weeksEarly * 7 ? nil : developmentalMonths
+    }
+
     var developmentalWeeks: Int { usesCorrectedAge ? correctedDays / 7 : weeks }
 
     // MARK: Text

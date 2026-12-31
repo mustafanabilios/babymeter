@@ -34,6 +34,7 @@ struct TodayView: View {
                         if showsBasics { DailyBasicsCard(baby: baby).reveal(3) }
                     }
                     if !baby.isSickDay { DoctorVisitCard(baby: baby).reveal(4) }
+                    if baby.showsFoods { FirstTastesCard(baby: baby).reveal(4) }
                     tryToday.reveal(4)
                     if state.concerns.contains(Concern.memories.rawValue) {
                         firstPrompt.reveal(4)

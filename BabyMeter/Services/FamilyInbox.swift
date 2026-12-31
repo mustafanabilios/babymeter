@@ -11,7 +11,7 @@ import UserNotifications
 
 struct FamilyUpdate: Identifiable, Equatable {
     enum Kind: String, Codable {
-        case moment, first, tooth, growth, milestone, temperature, medicine, symptom, question, basics, media
+        case moment, first, tooth, growth, milestone, temperature, medicine, symptom, question, basics, media, food
 
         var symbol: String {
             switch self {
@@ -26,12 +26,13 @@ struct FamilyUpdate: Identifiable, Equatable {
             case .symptom: "list.bullet.clipboard.fill"
             case .question: "questionmark.bubble.fill"
             case .basics: "drop.fill"
+            case .food: "fork.knife"
             }
         }
 
         var tint: Color {
             switch self {
-            case .moment, .media, .first: Palette.clay
+            case .moment, .media, .first, .food: Palette.clay
             case .tooth, .question: Palette.lilac
             case .growth, .milestone: Palette.sage
             case .temperature: Palette.alert
@@ -42,7 +43,7 @@ struct FamilyUpdate: Identifiable, Equatable {
 
         var soft: Color {
             switch self {
-            case .moment, .media, .first: Palette.claySoft
+            case .moment, .media, .first, .food: Palette.claySoft
             case .tooth, .question: Palette.lilacSoft
             case .growth, .milestone: Palette.sageSoft
             case .temperature: Palette.alertSoft
@@ -53,7 +54,7 @@ struct FamilyUpdate: Identifiable, Equatable {
     }
 
     /// Where tapping it leads.
-    enum Destination: Equatable { case open(SearchTarget), visit, growth, today }
+    enum Destination: Equatable { case open(SearchTarget), visit, growth, today, foods }
 
     let id: String
     let kind: Kind
@@ -273,6 +274,21 @@ final class FamilyInbox {
             out.append(FamilyUpdate(id: "health-" + (log.uuid?.uuidString ?? log.cacheKey), kind: shown, author: who, date: when,
                                     title: title, detail: kind == .temperature ? "" : log.healthTitle, photo: nil, photoKey: "", destination: .visit))
         }
+        // A food's first time, and anything that showed up after one. Repeats aren't news.
+        let diary = baby.foodDiary
+        for log in baby.foodList {
+            guard let who = other(log.createdBy, log), let when = arrivals[log.cacheKey] ?? log.start, when >= since else { continue }
+            let id = "food-" + (log.uuid?.uuidString ?? log.cacheKey), name = FoodCatalog.name(log.foodID)
+            if diary.tried[log.foodID]?.firstLog == log.objectID {
+                out.append(FamilyUpdate(id: id, kind: .food, author: who, date: when, title: tr("New food: \(name)", "طعام جديد: \(name)"),
+                                        detail: log.liking.map { "\($0.emoji) \($0.title.text)" } ?? "", photo: nil, photoKey: "", destination: .foods))
+            }
+            if !log.foodReactions.isEmpty {
+                out.append(FamilyUpdate(id: id + "-reaction", kind: .food, author: who, date: when, title: tr("A reaction after \(name)", "تفاعل بعد \(name)"),
+                                        detail: log.foodReactions.map(\.title.text).joined(separator: L10n.isArabic ? "، " : ", "),
+                                        photo: nil, photoKey: "", destination: .foods))
+            }
+        }
         // Feeds, diapers and naps would bury everything else, so each person's day becomes one line.
         let calendar = Calendar.current
         var days: [String: [CareLog]] = [:]
@@ -424,7 +440,7 @@ enum FamilyNotices {
         case .media: return u.title + ". " + look
         case .tooth: return u.title + " 🦷"
         case .temperature: return u.title
-        case .growth, .milestone, .medicine, .symptom, .question, .basics: return with(u.title)
+        case .growth, .milestone, .medicine, .symptom, .question, .basics, .food: return with(u.title)
         }
     }
 

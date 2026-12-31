@@ -104,6 +104,8 @@ final class Persistence {
         } catch {
             print("Save failed: \(error)")
             context.rollback()
+            // Usually a full phone. Losing a memory quietly is the worst thing this app could do.
+            Task { @MainActor in AppState.shared.saveFailed = true }
         }
     }
 
@@ -170,6 +172,15 @@ final class Persistence {
         var share: CKShare
         if let existing = existingShare(for: baby) {
             share = existing
+            // After "Stop sharing", this phone can still hold the old share for a while. Its link opens nothing.
+            if share.url != nil {
+                do { _ = try await ckContainer.privateCloudDatabase.record(for: share.recordID) }
+                catch let error as CKError where error.code == .unknownItem || error.code == .zoneNotFound {
+                    _ = await FamilyRefresh.run(timeout: .seconds(20))
+                    guard existingShare(for: baby) == nil else { throw ShareProblem.stillStopping }
+                    share = try await container.share([baby], to: nil).1
+                } catch { /* offline: the link that is here is most likely fine */ }
+            }
         } else {
             let (_, created, _) = try await container.share([baby], to: nil)
             share = created
@@ -198,6 +209,13 @@ final class Persistence {
         }
         UserDefaults.standard.set(inviter, forKey: "family.inviter")
         return (share, ckContainer)
+    }
+
+    enum ShareProblem: LocalizedError {
+        case stillStopping
+        var errorDescription: String? {
+            tr("iCloud is still turning off the old sharing. Try again in a few minutes.", "ما زال iCloud يوقف المشاركة القديمة. حاول مجددًا بعد بضع دقائق.")
+        }
     }
 
     /// Ends sharing for a baby the owner shared. The owner keeps every memory; partners lose access.

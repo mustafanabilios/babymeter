@@ -18,18 +18,28 @@ struct ReleaseNotes {
     let items: [Item]
 
     static let current = ReleaseNotes(version: "2.3", items: [
-        Item(symbol: "square.and.arrow.up", tint: Palette.clay,
+        Item(symbol: "fork.knife", tint: Palette.clay,
+             title: LText("First tastes", "أول الأطعمة"),
+             detail: LText("What to offer next, how to serve it safely at this age, and which foods can cause an allergy. One tap saves each taste.",
+                           "ماذا تقدّم بعدها، وكيف تقدّمه بأمان بهذا العمر، وأي الأطعمة قد تسبب حساسية. وضغطة واحدة تحفظ كل تجربة.")),
+    ] + (sharesFromOtherApps ? [
+        Item(symbol: "square.and.arrow.up", tint: Palette.sky,
              title: LText("Share to BabyMeter", "شارك إلى BabyMeter"),
              detail: LText("In Photos, WhatsApp or any app, tap Share and choose BabyMeter. Save it as a moment or a first, on the day it was taken.",
                            "من الصور أو واتساب أو أي تطبيق، اضغط مشاركة واختر BabyMeter. احفظها كلحظة أو أول مرة، بتاريخ يوم التقاطها.")),
-        Item(symbol: "stethoscope", tint: Palette.sage,
-             title: LText("Ready for the doctor", "جاهز لزيارة الطبيب"),
-             detail: LText("In case you missed it: Today has a Doctor visit page with your questions, a sick day log and a one-page report.",
-                           "إن فاتتك: في صفحة اليوم زيارة الطبيب، فيها أسئلتك وسجل المرض وتقرير من صفحة واحدة.")),
+    ] : []) + [
+        Item(symbol: "ruler", tint: Palette.sage,
+             title: LText("Growth for babies born early", "نمو الأطفال المولودين مبكرًا"),
+             detail: LText("Growth curves now use the corrected age until 24 months, the way pediatricians read them.",
+                           "منحنيات النمو تستخدم الآن العمر المصحّح حتى 24 شهرًا، كما يقرؤها أطباء الأطفال.")),
         Item(symbol: "sparkles", tint: Palette.lilac,
              title: LText("Polishing up the app", "لمسات على التطبيق"),
              detail: LText("Small fixes and touches for the perfect experience.", "إصلاحات ولمسات صغيرة لتجربة مثالية.")),
     ])
+
+    /// The share sheet comes with builds that carry its extension.
+    private static let sharesFromOtherApps = Bundle.main.builtInPlugInsURL
+        .map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("BabyMeterShare.appex").path) } ?? false
 
     private static let seenKey = "whatsNew.seenVersion"
 

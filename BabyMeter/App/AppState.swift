@@ -131,6 +131,9 @@ final class AppState {
     var openArticleID: String?
     var showSettings = false
     var showDoctorVisit = false
+    var showFoods = false
+    /// The phone couldn't save the last change (it is usually full).
+    var saveFailed = false
     var showInbox = false
     /// Which part of Memories to show next (something was just shared to it).
     var memoriesPane: MemoriesView.Pane?
@@ -206,6 +209,6 @@ enum MainTab: String, Hashable {
 }
 
 enum PaywallReason: String, Identifiable {
-    case onboarding, milestones, guide, growth, memories, sharing, widget, cards, babies, settings, poster, visitReport, film
+    case onboarding, milestones, guide, growth, memories, sharing, widget, cards, babies, settings, poster, visitReport, film, foods
     var id: String { rawValue }
 }

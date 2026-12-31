@@ -39,7 +39,7 @@ enum Reminders {
             let age = BabyAge(birthDate: baby.birth, gestationalWeeks: baby.weeksAtBirth, now: date)
             let entry = WeeklyGuide.entry(for: age)
             let content = UNMutableNotificationContent()
-            content.title = tr("\(name) is \(week) weeks old", "عمر \(name) اليوم \(Count.weeks(week))")
+            content.title = tr("\(name) is \(Count.weeks(week)) old", "عمر \(name) اليوم \(Count.weeks(week))")
             content.body = tr("This week: \(entry.title.en). See what's new.", "هذا الأسبوع: \(entry.title.ar). اكتشف الجديد.")
             content.sound = .default
             requests.append(request("week\(week)", content, at: date))
@@ -52,7 +52,7 @@ enum Reminders {
             let content = UNMutableNotificationContent()
             content.title = m % 12 == 0
                 ? tr("Happy birthday, \(name)! 🎂", "عيد ميلاد سعيد يا \(name)! 🎂")
-                : tr("\(name) is \(m) months old today", "عمر \(name) اليوم \(Count.months(m))")
+                : tr("\(name) is \(Count.months(m)) old today", "عمر \(name) اليوم \(Count.months(m))")
             content.body = tr("Take this month's photo and make the month card.", "التقط صورة هذا الشهر واصنع بطاقة الشهر.")
             content.sound = .default
             requests.append(request("month\(m)", content, at: date))

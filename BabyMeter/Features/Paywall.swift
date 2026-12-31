@@ -159,6 +159,7 @@ struct KeepsakePaywall: View {
         case .cards: return tr("Every month, beautifully kept", "كل شهر… محفوظ بجمال")
         case .poster: return tr("\(name)'s firsts, on your wall", "أوائل \(name)… على حائطك")
         case .film: return tr("\(name)'s first year, as a film", "سنة \(name) الأولى… في فيلم")
+        case .foods: return tr("Every new taste, remembered", "كل طعم جديد… محفوظ")
         case .visitReport: return tr("Walk into every check-up prepared", "ادخل كل زيارة للطبيب وأنت مستعد")
         case .memories: return tr("\(name)'s firsts deserve more than a camera roll", "أوائل \(name) تستحق أكثر من ألبوم الصور")
         default: return tr("Keep all of \(name)'s first years", "احفظ سنوات \(name) الأولى كاملة")
@@ -172,6 +173,7 @@ struct KeepsakePaywall: View {
         case .growth: return tr("See exactly where \(name) sits on the WHO curves.", "اعرف موقع \(name) بدقة على منحنيات منظمة الصحة العالمية.")
         case .poster: return tr("Every poster style, print-ready and without the BabyMeter line.", "كل أشكال البوستر، جاهزة للطباعة وبدون سطر BabyMeter.")
         case .film: return tr("Four templates, original music, your own words. Save it and share it as often as you like.", "أربعة قوالب وموسيقى أصلية وكلماتكم أنتم. احفظه وشاركه متى شئت.")
+        case .foods: return tr("Save every food \(name) tries, shared with the family and ready for the doctor.", "سجّل كل طعام يجرّبه \(name)، مشتركًا مع العائلة وجاهزًا للطبيب.")
         case .visitReport: return tr("A one-page report for the pediatrician: growth, skills, sick days and your questions.", "تقرير من صفحة واحدة لطبيب الأطفال: النمو والمهارات وأيام المرض وأسئلتك.")
         default: return tr("Know what's normal, catch what matters early, and keep every first.", "اعرف الطبيعي، والتقط المهم مبكرًا، واحفظ كل «أول مرة».")
         }
@@ -514,6 +516,7 @@ struct SimplePaywall: View {
             Row(title: tr("\"Is this normal?\" answers", "إجابات «هل هذا طبيعي؟»"), free: tr("Essentials", "الأساسية"), plus: tr("All 46", "كلها")),
             Row(title: tr("WHO growth percentiles", "مئينات النمو"), free: nil, plus: "✓"),
             Row(title: tr("Photos on memories", "صور على الذكريات"), free: tr("5", "5"), plus: tr("Unlimited", "بلا حدود")),
+            Row(title: tr("Foods tried (guide is free)", "الأطعمة المجرّبة (الدليل مجاني)"), free: "\(FoodLog.freeFoods)", plus: tr("Unlimited", "بلا حدود")),
             Row(title: tr("Posters", "البوستر"), free: tr("1 style", "شكل واحد"), plus: tr("All, no line", "الكل، بلا علامة")),
             Row(title: tr("Share with your partner", "المشاركة مع الشريك"), free: nil, plus: "✓"),
             Row(title: tr("Photo widget", "ويدجت الصور"), free: nil, plus: "✓"),

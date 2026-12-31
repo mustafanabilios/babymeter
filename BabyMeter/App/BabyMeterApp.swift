@@ -61,6 +61,9 @@ struct BabyMeterApp: App {
                 case "visit":
                     state.selectedTab = .today
                     state.showDoctorVisit = true
+                case "foods":
+                    state.selectedTab = .today
+                    state.showFoods = true
                 default: state.selectedTab = .today
                 }
             }
@@ -159,6 +162,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             case .visit: state.showDoctorVisit = true
             case .growth: state.selectedTab = .grow
             case .today: state.selectedTab = .today
+            case .foods: state.showFoods = true
             }
         }
     }
@@ -216,6 +220,7 @@ struct RootView: View {
                     case "family": SettingsView(baby: baby, babies: Array(babies))
                     case "search": SearchView(baby: baby, initialQuery: ScreenshotMode.searchQuery)
                     case "visit": DoctorVisitView(baby: baby)
+                    case "foods", "food", "foodlist": FirstTastesView(baby: baby)
                     case "studio": FilmStudio(baby: baby, startStyle: ScreenshotMode.filmStyle.flatMap(FilmStyle.init(rawValue:)) ?? .cinema)
                     case "shareform": ShareFormDemo(baby: baby)
                     case "shareout": ShareOutDemo(baby: baby)
@@ -390,6 +395,12 @@ struct MainTabs: View {
         }
         .sheet(isPresented: $state.showDoctorVisit) {
             DoctorVisitView(baby: baby)
+        }
+        .sheet(isPresented: $state.showFoods) { FirstTastesView(baby: baby) }
+        .alert(tr("That wasn't saved", "لم يُحفظ ذلك"), isPresented: $state.saveFailed) {
+            Button(tr("OK", "حسنًا"), role: .cancel) {}
+        } message: {
+            Text(tr("Your iPhone may be out of storage. Free some space and try again.", "ربما امتلأت مساحة الآيفون. أفرغ بعض المساحة ثم حاول مجددًا."))
         }
         .sheet(isPresented: $state.showInbox) { FamilyInboxView(baby: baby) }
         .sheet(isPresented: $showWhatsNew) { WhatsNewView() }

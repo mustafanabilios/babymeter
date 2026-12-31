@@ -61,6 +61,7 @@ final class SyncStatus {
     }
 
     nonisolated static func describe(_ error: Error) -> String {
+        if let known = error as? Persistence.ShareProblem { return known.errorDescription ?? "" }
         var ck = error as? CKError ?? (error as NSError).userInfo[NSUnderlyingErrorKey] as? CKError
         // A batch fails as a whole; the reason is on the record that caused it.
         if ck?.code == .partialFailure,
@@ -165,7 +166,7 @@ final class FamilyActivity: @unchecked Sendable {
                         arrived.append(object)
                     case is FirstMoment, is ToothRecord, is GrowthEntry:
                         arrived.append(object)
-                    case let log as CareLog where log.healthKind != nil:
+                    case let log as CareLog where log.healthKind != nil || log.isFood:
                         arrived.append(object)
                     case let media as MomentMedia:
                         // Photos of a moment that was just created arrive with it, sometimes a little later: only

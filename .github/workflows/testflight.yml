@@ -36,6 +36,27 @@ jobs:
       - name: Install tools
         run: brew install xcodegen xcbeautify
 
+      - name: Share extension, if its profile exists
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography requests
+          if "$RUNNER_TEMP/venv/bin/python" scripts/asc_share_profile.py "$RUNNER_TEMP/share.mobileprovision" 2>&1 | tee "$RUNNER_TEMP/share.log" && [ -f "$RUNNER_TEMP/share.mobileprovision" ]; then
+            echo "SHARE_READY=1" >> "$GITHUB_ENV"
+          elif grep -q "no active profile named" "$RUNNER_TEMP/share.log"; then
+            # Its App ID isn't registered yet: this build goes out without "Share to BabyMeter".
+            echo "::warning::Building without the share extension"
+            python3 - <<'PY'
+          from pathlib import Path
+          p=Path("project.yml"); t=p.read_text(); dep="      - target: BabyMeterShare\n        embed: true\n"
+          assert t.count(dep)==1; p.write_text(t.replace(dep,""))
+          PY
+          else
+            exit 1
+          fi
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -61,12 +82,7 @@ jobs:
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
           PROFILE_B64: ${{ secrets.PROFILE_B64 }}
           PROFILE_WIDGET_B64: ${{ secrets.PROFILE_WIDGET_B64 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography requests
-          "$RUNNER_TEMP/venv/bin/python" scripts/asc_share_profile.py "$RUNNER_TEMP/share.mobileprovision"
           KC="$RUNNER_TEMP/bm.keychain-db"; KCP=$(uuidgen)
           echo "$DIST_P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
           security create-keychain -p "$KCP" "$KC"
@@ -78,7 +94,7 @@ jobs:
           security find-identity -v -p codesigning "$KC"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           install_profile() {
-            [ -n "$1" ] && echo "$1" | base64 --decode > "$2"
+            if [ -n "$1" ]; then echo "$1" | base64 --decode > "$2"; fi
             UUID=$(security cms -D -i "$2" | plutil -extract UUID raw -o - -)
             NAME=$(security cms -D -i "$2" | plutil -extract Name raw -o - -)
             cp "$2" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
@@ -87,7 +103,7 @@ jobs:
           }
           install_profile "$PROFILE_B64" "$RUNNER_TEMP/app.mobileprovision"
           install_profile "$PROFILE_WIDGET_B64" "$RUNNER_TEMP/widget.mobileprovision"
-          install_profile "" "$RUNNER_TEMP/share.mobileprovision"
+          if [ -n "$SHARE_READY" ]; then install_profile "" "$RUNNER_TEMP/share.mobileprovision"; fi
 
       - name: Set manual signing (CI only)
         run: |
@@ -141,7 +157,7 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>${APP_BUNDLE}</key><string>${APP_PROFILE}</string>
               <key>${WIDGET_BUNDLE}</key><string>${WIDGET_PROFILE}</string>
-              <key>${SHARE_BUNDLE}</key><string>${SHARE_PROFILE}</string>
+              ${SHARE_READY:+<key>${SHARE_BUNDLE}</key><string>${SHARE_PROFILE}</string>}
             </dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>

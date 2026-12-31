@@ -85,9 +85,13 @@ enum HealthLog {
         guard let date else { return "" }
         let minutes = max(0, Int(Date.now.timeIntervalSince(date) / 60))
         if minutes < 1 { return tr("just now", "الآن") }
-        if minutes < 60 { return tr("\(minutes) min ago", "قبل \(minutes) دقيقة") }
+        if minutes < 60 { return tr("\(minutes) min ago", "قبل \(Count.make(minutes, "", "", "دقيقة", "دقيقتين", "دقائق", "دقيقة"))") }
         let h = minutes / 60, m = minutes % 60
-        if h < 24 { return m == 0 ? tr("\(h) h ago", "قبل \(h) ساعة") : tr("\(h) h \(m) min ago", "قبل \(h) ساعة و\(m) دقيقة") }
+        let hours = Count.make(h, "", "", "ساعة", "ساعتين", "ساعات", "ساعة")
+        if h < 24 {
+            return m == 0 ? tr("\(h) h ago", "قبل \(hours)")
+                : tr("\(h) h \(m) min ago", "قبل \(hours) و\(Count.make(m, "", "", "دقيقة", "دقيقتين", "دقائق", "دقيقة"))")
+        }
         return date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 }
@@ -178,7 +182,7 @@ struct DoctorVisitView: View {
         if days < -1 { return tr("Due now (around \(date.formatted(date: .abbreviated, time: .omitted)))", "موعده الآن (حوالي \(date.formatted(date: .abbreviated, time: .omitted)))") }
         if days <= 0 { return tr("Due now", "موعده الآن") }
         if days == 1 { return tr("Tomorrow", "غدًا") }
-        if days < 14 { return tr("In \(days) days", "بعد \(days) أيام") }
+        if days < 14 { return tr("In \(days) days", "بعد \(Count.make(days, "", "", "يوم", "يومين", "أيام", "يومًا"))") }
         return tr("Around \(date.formatted(date: .abbreviated, time: .omitted))", "حوالي \(date.formatted(date: .abbreviated, time: .omitted))")
     }
 
@@ -700,7 +704,7 @@ struct DoctorVisitCard: View {
                     let open = baby.openQuestions.count
                     Text(open == 0 ? tr("Add questions as they come up, then share a one-page report with the doctor.",
                                         "أضف أسئلتك وقت ما تخطر لك، ثم شارك تقريرًا من صفحة واحدة مع الطبيب.")
-                                   : tr("\(open) questions ready for the visit", "\(open) أسئلة جاهزة للزيارة"))
+                                   : tr("\(Count.make(open, "question", "questions", "", "", "", "")) ready for the visit", "\(Count.make(open, "", "", "سؤال واحد جاهز", "سؤالان جاهزان", "أسئلة جاهزة", "سؤالًا جاهزًا")) للزيارة"))
                         .font(.footnote)
                         .foregroundStyle(Palette.inkSoft)
                         .multilineTextAlignment(.leading)

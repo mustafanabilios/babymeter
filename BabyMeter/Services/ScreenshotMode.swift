@@ -125,6 +125,15 @@ enum ScreenshotMode {
         health(.question, 200, tr("Is it normal that he wakes up twice a night?", "هل طبيعي أن يصحو مرتين في الليل؟"), 0, tr("Mom", "ماما"))
         health(.question, 120, tr("When can he start drinking cow's milk?", "متى يبدأ بشرب حليب البقر؟"), 0, tr("Dad", "بابا"))
         health(.question, 30, tr("His runny nose keeps coming back. Should we worry?", "الرشح يرجع له كل فترة. هل نقلق؟"), 0, tr("Mom", "ماما"))
+        // First tastes since 6 months; the newest one is a day old.
+        let tastes: [(String, Double, Liking)] = [("oats", 165, .okay), ("sweetpotato", 160, .loved), ("lentils", 155, .loved), ("avocado", 150, .notYet), ("egg", 144, .okay),
+            ("egg", 120, .loved), ("egg", 90, .loved), ("banana", 138, .loved), ("yogurt", 132, .loved), ("yogurt", 60, .loved), ("yogurt", 20, .loved), ("chicken", 126, .okay),
+            ("bread", 110, .okay), ("bread", 70, .loved), ("bread", 9, .loved), ("zucchini", 100, .notYet), ("peanut", 80, .okay), ("peanut", 50, .loved), ("apple", 40, .loved), ("beef", 24, .loved), ("fish", 1, .loved)]
+        for (id, daysAgo, liking) in tastes {
+            let l = persistence.make(CareLog.self, for: baby)
+            l.baby = baby; l.uuid = UUID(); l.kind = CareLog.foodKind; l.detail = id; l.amount = Double(liking.rawValue)
+            l.start = now.addingTimeInterval(-daysAgo * 86_400); l.createdBy = daysAgo == 1 ? tr("Dad", "بابا") : "Mom"
+        }
         persistence.save()
     }
 }

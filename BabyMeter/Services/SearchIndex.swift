@@ -118,6 +118,7 @@ enum SearchTarget: Identifiable, Hashable {
     case article(String)
     case emergency
     case play(String)
+    case food(String)
 
     var id: String {
         switch self {
@@ -126,6 +127,7 @@ enum SearchTarget: Identifiable, Hashable {
         case .article(let id): "guide:" + id
         case .emergency: "emergency"
         case .play(let id): "play:" + id
+        case .food(let id): "food:" + id
         }
     }
 }
@@ -136,10 +138,11 @@ struct SearchResults {
     var milestones: [Milestone] = []
     var articles: [NormalArticle] = []
     var play: [PlayActivity] = []
+    var foods: [Food] = []
     var danger: LText?
     var month: Int?
 
-    var isEmpty: Bool { moments.isEmpty && firsts.isEmpty && milestones.isEmpty && articles.isEmpty && play.isEmpty }
+    var isEmpty: Bool { moments.isEmpty && firsts.isEmpty && milestones.isEmpty && articles.isEmpty && play.isEmpty && foods.isEmpty }
 }
 
 @MainActor
@@ -197,6 +200,7 @@ enum SearchEngine {
         results.milestones = ranked(Milestones.all, Catalog.milestones, limit: 8)
         results.articles = ranked(NormalGuide.articles, Catalog.articles, limit: 10)
         results.play = ranked(Activities.all, Catalog.play, limit: 6)
+        results.foods = ranked(FoodCatalog.all, Catalog.foods, limit: 6)
         return results
     }
 
@@ -221,6 +225,10 @@ enum SearchEngine {
         static let articles = NormalGuide.articles.map { a in
             Hay(title: [a.question.en, a.question.ar, a.topic.title.en, a.topic.title.ar],
                 body: [a.answer.en, a.answer.ar] + a.helps.flatMap { [$0.en, $0.ar] } + a.callIf.flatMap { [$0.en, $0.ar] })
+        }
+        // Names only: a food's text mentions other foods and every milk feed.
+        static let foods = FoodCatalog.all.map { f in
+            Hay(title: [f.name.en, f.name.ar, f.allergen?.title.en ?? "", f.allergen?.title.ar ?? ""], body: [])
         }
         static let play = Activities.all.map { p in
             Hay(title: [p.title.en, p.title.ar], body: [p.how.en, p.how.ar, p.why.en, p.why.ar])

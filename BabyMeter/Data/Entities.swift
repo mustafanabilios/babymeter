@@ -175,7 +175,11 @@ extension Baby {
     var weeksAtBirth: Int { gestationalWeeks > 0 ? Int(gestationalWeeks) : 40 }
     var age: BabyAge { BabyAge(birthDate: birth, gestationalWeeks: weeksAtBirth) }
 
-    var photoImage: UIImage? { photo.flatMap(UIImage.init(data:)) }
+    /// Where a measurement taken on `date` sits on the WHO curves, 0–100. Nil when the curves don't apply yet.
+    func percentile(_ value: Double, _ measure: GrowthMeasure, on date: Date) -> Double? {
+        BabyAge(birthDate: birth, gestationalWeeks: weeksAtBirth, now: date).growthMonths
+            .map { WHOGrowth.percentile(value, measure: measure, girl: isGirl, months: $0) }
+    }
 
     /// Returns `make()` and keeps it until the data changes. `count` is the size of the relationship
     /// it comes from, so a record added a moment ago (before Core Data announces it) is never missed.
@@ -245,6 +249,11 @@ extension Baby {
             let health = Set(HealthKind.allCases.map(\.rawValue))
             return allLogs.filter { health.contains($0.kind ?? "") }
         }
+    }
+
+    /// Tastes of solid food, newest first (see `FoodDiary`).
+    var foodList: [CareLog] {
+        cached("foods", logs?.count ?? 0) { allLogs.filter(\.isFood) }
     }
 
     private var allLogs: [CareLog] {

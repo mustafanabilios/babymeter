@@ -197,6 +197,7 @@ struct FamilyInboxView: View {
         case .visit: leave { state.showDoctorVisit = true }
         case .growth: leave { state.selectedTab = .grow }
         case .today: leave { state.selectedTab = .today }
+        case .foods: leave { state.showFoods = true }
         }
     }
 

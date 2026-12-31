@@ -40,6 +40,7 @@ private struct VisitReportPage: View {
                     growth
                     basics
                     teeth
+                    if !baby.foodList.isEmpty { foods }
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: 14) {
@@ -99,16 +100,19 @@ private struct VisitReportPage: View {
     private var growth: some View {
         block(tr("Growth", "النمو")) {
             if let g = baby.growthList.last, let date = g.date {
-                let months = Double(BabyAge(birthDate: baby.birth, now: date).days) / 30.4375
                 Text(tr("Measured \(date.formatted(date: .abbreviated, time: .omitted))", "قيس في \(date.formatted(date: .abbreviated, time: .omitted))"))
                     .foregroundStyle(Color(white: 0.4))
                 ForEach(GrowthMeasure.allCases) { m in
                     let v = m == .weight ? g.weightKg : (m == .length ? g.lengthCm : g.headCm)
                     let unit = m == .weight ? tr("kg", "كغ") : tr("cm", "سم")
                     if v > 0 {
-                        let p = WHOGrowth.percentile(v, measure: m, girl: baby.isGirl, months: months)
-                        Text("\(m.title.text): \(String(format: "%.1f", v)) \(unit)  ·  \(tr("\(Int(p.rounded()))th percentile", "المئين \(Int(p.rounded()))"))")
+                        let p = baby.percentile(v, m, on: date).map { Int($0.rounded()) }
+                        Text("\(m.title.text): \(String(format: "%.1f", v)) \(unit)"
+                             + (p.map { "  ·  " + tr("\(WHOGrowth.ordinal($0)) percentile", "المئين \($0)") } ?? ""))
                     }
+                }
+                if age.usesCorrectedAge {
+                    Text(tr("Percentiles at corrected age.", "المئينات على العمر المصحّح.")).foregroundStyle(Color(white: 0.4))
                 }
                 if baby.growthList.count > 1, let first = baby.growthList.first, first.weightKg > 0, g.weightKg > 0, let d0 = first.date {
                     let days = max(1, date.timeIntervalSince(d0) / 86400)
@@ -124,15 +128,18 @@ private struct VisitReportPage: View {
     private var basics: some View {
         let since = Date.now.addingTimeInterval(-7 * 86400)
         let logs = baby.logList.filter { ($0.start ?? .distantPast) >= since }
-        func perDay(_ k: CareKind) -> Double { Double(logs.filter { $0.kind == k.rawValue }.count) / 7 }
+        // Averaged over the days that were logged: two days of notes divided by seven would look like a baby who hardly eats.
+        let days = max(1, Set(logs.compactMap { $0.start.map(Calendar.current.startOfDay(for:)) }).count)
+        func perDay(_ k: CareKind) -> Double { Double(logs.filter { $0.kind == k.rawValue }.count) / Double(days) }
         let sleep = logs.filter { $0.kind == CareKind.sleep.rawValue }
-            .reduce(0.0) { $0 + (($1.end ?? $1.start ?? .now).timeIntervalSince($1.start ?? .now)) } / 3600 / 7
-        return block(tr("Last 7 days, per day", "آخر 7 أيام، في اليوم")) {
+            .reduce(0.0) { $0 + (($1.end ?? $1.start ?? .now).timeIntervalSince($1.start ?? .now)) } / 3600 / Double(days)
+        return block(tr("Last 7 days, per day logged", "آخر 7 أيام، لكل يوم مسجّل")) {
             if logs.isEmpty {
                 Text(tr("Feeds, diapers and sleep were not logged.", "لم تُسجّل الرضعات والحفاضات والنوم.")).foregroundStyle(Color(white: 0.5))
             } else {
                 Text(tr("Feeds \(fmt(perDay(.feed)))  ·  Wet \(fmt(perDay(.wet)))  ·  Dirty \(fmt(perDay(.dirty)))",
                         "رضعات \(fmt(perDay(.feed)))  ·  مبلل \(fmt(perDay(.wet)))  ·  براز \(fmt(perDay(.dirty)))"))
+                Text(tr("Logged on \(Count.days(days)) of 7", "سُجّل في \(Count.days(days)) من 7")).foregroundStyle(Color(white: 0.4))
                 if sleep > 0 { Text(tr("Logged sleep \(fmt(sleep)) h", "نوم مسجّل \(fmt(sleep)) ساعة")) }
             }
         }
@@ -147,6 +154,20 @@ private struct VisitReportPage: View {
                 Text(tr("\(t.count) of 20. First at \(BabyAge.text(birthDate: baby.birth, at: first)).", "\(t.count) من 20. الأول بعمر \(BabyAge.text(birthDate: baby.birth, at: first))."))
             } else {
                 Text(tr("None yet.", "لا أسنان بعد.")).foregroundStyle(Color(white: 0.5))
+            }
+        }
+    }
+
+    private var foods: some View {
+        let diary = baby.foodDiary
+        let allergens = Allergen.allCases.filter { diary.status($0) != .new }
+        return block(tr("Foods", "الأطعمة")) {
+            Text(tr("\(diary.tried.count) tried since \((diary.start ?? .now).formatted(date: .abbreviated, time: .omitted))",
+                    "\(diary.tried.count) منذ \((diary.start ?? .now).formatted(date: .abbreviated, time: .omitted))"))
+            Text(allergens.isEmpty ? tr("No common allergens yet.", "لا مسببات حساسية شائعة بعد.")
+                 : tr("Allergens offered: ", "مسببات حساسية قُدّمت: ") + allergens.map(\.title.text).joined(separator: L10n.isArabic ? "، " : ", "))
+            ForEach(diary.reacted.prefix(4), id: \.id) { r in
+                Text("• \(FoodCatalog.name(r.id)): \(r.reactions.map(\.title.text).joined(separator: L10n.isArabic ? "، " : ", "))").bold()
             }
         }
     }

@@ -192,6 +192,7 @@ struct SearchView: View {
         if !results.moments.isEmpty || !results.firsts.isEmpty { memories }
         if !results.milestones.isEmpty { milestones }
         if !results.articles.isEmpty { guide }
+        if !results.foods.isEmpty { foods }
         if !results.play.isEmpty { play }
     }
 
@@ -376,6 +377,30 @@ struct SearchView: View {
         }
     }
 
+    private var foods: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle(tr("How to serve", "كيف تقدّمه"))
+            VStack(spacing: 0) {
+                ForEach(results.foods) { f in
+                    Button { open(.food(f.id)) } label: {
+                        HStack(spacing: 12) {
+                            Text(f.emoji)
+                            Text(f.name.text).font(.subheadline).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
+                            Spacer(minLength: 8)
+                            chevron
+                        }
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 16)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if f.id != results.foods.last?.id { Divider().overlay(Palette.hairline).padding(.leading, 44) }
+                }
+            }
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
+        }
+    }
+
     // MARK: Bits
 
     private func sectionTitle(_ text: String) -> some View {
@@ -467,6 +492,8 @@ private struct SearchDestinations: ViewModifier {
             if let activity = Activities.activity(id: id) {
                 Wrapped { PlayIdeaDetail(activity: activity, baby: baby) }
             }
+        case .food(let id):
+            if let food = FoodCatalog.food(id) { FoodSheet(baby: baby, food: food) }
         case .first:
             EmptyView()
         }

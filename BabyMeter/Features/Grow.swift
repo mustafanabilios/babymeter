@@ -224,17 +224,28 @@ struct GrowView: View {
     @ViewBuilder
     private var latestCard: some View {
         if let last = entries.last, let date = last.date {
-            let months = BabyAge(birthDate: baby.birth, now: date).monthsDecimal
-            let p = WHOGrowth.percentile(value(of: last, measure), measure: measure, girl: baby.isGirl, months: months)
+            let p = baby.percentile(value(of: last, measure), measure, on: date)
             VStack(alignment: .leading, spacing: 8) {
                 Eyebrow(text: tr("Latest · \(date.shortText)", "آخر قياس · \(date.shortText)"))
                 Text(formatted(value(of: last, measure), measure))
                     .font(.serifSize(34))
                     .foregroundStyle(Palette.ink)
                 if store.isPremium {
-                    Text(WHOGrowth.describe(p).text)
-                        .font(.subheadline)
-                        .foregroundStyle(p < 3 || p > 97 ? Palette.butter : Palette.sage)
+                    if let p {
+                        Text(WHOGrowth.describe(p).text)
+                            .font(.subheadline)
+                            .foregroundStyle(p < 3 || p > 97 ? Palette.butter : Palette.sage)
+                    } else {
+                        Text(tr("These curves start from the due date. Until then, your doctor follows a preterm growth chart.",
+                                "تبدأ هذه المنحنيات من موعد الولادة المتوقع. حتى ذلك الحين يتابع طبيبك منحنى خاصًا بالخُدّج."))
+                            .font(.footnote)
+                            .foregroundStyle(Palette.inkSoft)
+                    }
+                    if age.usesCorrectedAge {
+                        Text(tr("Read at the corrected age, as pediatricians do until 24 months.", "محسوب على العمر المصحّح، كما يفعل أطباء الأطفال حتى 24 شهرًا."))
+                            .font(.caption)
+                            .foregroundStyle(Palette.inkFaint)
+                    }
                 } else {
                     Button { state.paywallReason = .growth } label: {
                         Label(tr("See \(baby.displayName)'s percentile", "اعرف مئين \(baby.displayName)"), systemImage: "lock.fill")
@@ -279,8 +290,9 @@ struct GrowView: View {
     private var chartCard: some View {
         let curves = curvePoints
         let babyPoints: [(Double, Double)] = entries.compactMap { e in
-            guard let d = e.date else { return nil }
-            return (BabyAge(birthDate: baby.birth, now: d).monthsDecimal, display(value(of: e, measure), measure))
+            guard let d = e.date,
+                  let months = BabyAge(birthDate: baby.birth, gestationalWeeks: baby.weeksAtBirth, now: d).growthMonths else { return nil }
+            return (months, display(value(of: e, measure), measure))
         }
         let allValues = curves.map(\.value) + babyPoints.map { $0.1 }
         let lo = (allValues.min() ?? 0) * 0.95
@@ -312,7 +324,7 @@ struct GrowView: View {
             }
             .chartXScale(domain: 0...maxMonth)
             .chartYScale(domain: lo...hi)
-            .chartXAxisLabel(tr("Age (months)", "العمر (أشهر)"))
+            .chartXAxisLabel(age.usesCorrectedAge ? tr("Corrected age (months)", "العمر المصحّح (أشهر)") : tr("Age (months)", "العمر (أشهر)"))
             .frame(height: 260)
             .blur(radius: store.isPremium ? 0 : 6)
             .overlay {
@@ -568,18 +580,17 @@ struct DoctorNotesView: View {
         }
         if let last = baby.growthList.last, let date = last.date {
             lines.append(tr("Latest measurements (\(date.longText)):", "آخر القياسات (\(date.longText)):"))
-            let months = BabyAge(birthDate: baby.birth, now: date).monthsDecimal
+            func who(_ value: Double, _ m: GrowthMeasure) -> String {
+                baby.percentile(value, m, on: date).map { tr(" — WHO P\(Int($0.rounded()))", " — مئين \(Int($0.rounded()))") } ?? ""
+            }
             if last.weightKg > 0 {
-                let p = Int(WHOGrowth.percentile(last.weightKg, measure: .weight, girl: baby.isGirl, months: months).rounded())
-                lines.append(tr("• Weight \(state.units.weight(last.weightKg)) — WHO P\(p)", "• الوزن \(state.units.weight(last.weightKg)) — مئين \(p)"))
+                lines.append(tr("• Weight \(state.units.weight(last.weightKg))", "• الوزن \(state.units.weight(last.weightKg))") + who(last.weightKg, .weight))
             }
             if last.lengthCm > 0 {
-                let p = Int(WHOGrowth.percentile(last.lengthCm, measure: .length, girl: baby.isGirl, months: months).rounded())
-                lines.append(tr("• Length \(state.units.length(last.lengthCm)) — WHO P\(p)", "• الطول \(state.units.length(last.lengthCm)) — مئين \(p)"))
+                lines.append(tr("• Length \(state.units.length(last.lengthCm))", "• الطول \(state.units.length(last.lengthCm))") + who(last.lengthCm, .length))
             }
             if last.headCm > 0 {
-                let p = Int(WHOGrowth.percentile(last.headCm, measure: .head, girl: baby.isGirl, months: months).rounded())
-                lines.append(tr("• Head \(state.units.length(last.headCm)) — WHO P\(p)", "• محيط الرأس \(state.units.length(last.headCm)) — مئين \(p)"))
+                lines.append(tr("• Head \(state.units.length(last.headCm))", "• محيط الرأس \(state.units.length(last.headCm))") + who(last.headCm, .head))
             }
             lines.append("")
         }
