@@ -49,3 +49,17 @@ struct ShareOutDemo: View {
         .task { ShareIntake.start() }
     }
 }
+
+/// The doctor's report, made as on a phone and left in Documents so the screenshot check can look at it.
+struct ReportDemo: View {
+    let baby: Baby
+
+    var body: some View {
+        Color.white.task {
+            guard let url = VisitReport.pdf(for: baby, author: "Mom") else { return }
+            let to = URL.documentsDirectory.appendingPathComponent("report.pdf")
+            try? FileManager.default.removeItem(at: to)
+            try? FileManager.default.copyItem(at: url, to: to)
+        }
+    }
+}
