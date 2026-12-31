@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      TASK: links
-      MIN_BUILD: "139"
+      TASK: prepare
+      MIN_BUILD: "140"
       VERSION: "2.3.0"
       COPY: copy_230
       APP_BUNDLE: com.superapp.babymeterbabygrowthandmilestonbf0d3

@@ -13,6 +13,7 @@ WHAT CHANGED
 • First tastes: a guide to starting solid foods, with a diary of the foods a baby has tried. It opens from Today when the baby is 4.5 months or older (a birth date 7 months ago shows it well), and from Search. It covers signs of readiness, safe ways to serve foods by age, foods to avoid, and the nine common allergens. After a new food it suggests watching for 3 days. If a parent marks signs of a severe reaction, the app tells them to call their local emergency number.
 • The guide, safety notes and allergens are free. Saving more than 12 other foods needs BabyMeter Plus.
 • Growth percentiles for babies born early now use the corrected age until 24 months.
+• Support and privacy links now open the developer's new site, in the app's language.
 • The "What's new" sheet, shown once after the update, and small fixes.
 
 HEALTH CONTENT is general information from CDC, AAP, NIAID and WHO, with sources in the app; the app gives no diagnosis and no dosing advice, and is not a medical device. The app is written by a pediatrician. Data stays on the device and in the family's private iCloud database; RevenueCat only processes purchases. Products and prices are the same as 2.2.2."""
