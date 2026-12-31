@@ -10,7 +10,7 @@ NOTES = """Thank you for reviewing BabyMeter 2.3.0.
 NO LOGIN NEEDED. Open the app, add a baby (any name and birth date) and everything works. Sign in with Apple is optional. Settings → Account → Delete account removes the account and, if chosen, all data.
 
 WHAT CHANGED
-• First tastes: a guide to starting solid foods, with a diary of the foods a baby has tried. It opens from Today when the baby is about 4 months or older (a birth date 7 months ago shows it well), and from Search. It covers signs of readiness, safe ways to serve foods by age, foods to avoid, and the nine common allergens. After a new food it suggests watching for 3 days. If a parent marks signs of a severe reaction, the app tells them to call their local emergency number.
+• First tastes: a guide to starting solid foods, with a diary of the foods a baby has tried. It opens from Today when the baby is 4.5 months or older (a birth date 7 months ago shows it well), and from Search. It covers signs of readiness, safe ways to serve foods by age, foods to avoid, and the nine common allergens. After a new food it suggests watching for 3 days. If a parent marks signs of a severe reaction, the app tells them to call their local emergency number.
 • The guide, safety notes and allergens are free. Saving more than 12 other foods needs BabyMeter Plus.
 • Growth percentiles for babies born early now use the corrected age until 24 months.
 • The "What's new" sheet, shown once after the update, and small fixes.
