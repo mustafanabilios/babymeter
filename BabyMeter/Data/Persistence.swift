@@ -10,9 +10,13 @@ enum AppConfig {
     static let cloudContainerID = "iCloud.com.superapp.babymeterbabygrowthandmilestonbf0d3"
     static let revenueCatKey = "appl_MNQIhuASrIkDPSfvuBUoZYlSmOV"
     static let entitlementID = "premium"
-    static let privacyURL = URL(string: "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#privacy")!
+    /// The studio site, with BabyMeter's own pages in English and Arabic.
+    private static func site(_ page: String) -> URL {
+        URL(string: "https://mnapp.pages.dev/" + (L10n.isArabic ? "ar/" : "") + "babymeter/" + page)!
+    }
+    static var privacyURL: URL { site("privacy") }
     static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    static let supportURL = URL(string: "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL#support")!
+    static var supportURL: URL { site("support") }
     static let appStoreURL = URL(string: "https://apps.apple.com/app/id6804593309")!
 }
 
