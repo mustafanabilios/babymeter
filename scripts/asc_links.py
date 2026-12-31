@@ -3,6 +3,7 @@ import os, sys, requests
 from asc_common import *
 
 VERSION = os.environ["VERSION"]
+OLD = "https://claude.ai/artifact/31eMMGW1pU9G7c1zyDPjWL"
 BASE = "https://mnapp.pages.dev/"
 
 
@@ -37,11 +38,22 @@ print("version", VERSION, ver["attributes"].get("appStoreState"), flush=True)
 for loc in pages(f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations", limit="50"):
     a = loc["attributes"]
     root, support, _ = links(a["locale"])
+    attrs = {"supportUrl": support, "marketingUrl": root}
+    for k in ("description", "promotionalText"):
+        t = a.get(k) or ""
+        if OLD in t:
+            for line in t.splitlines():
+                if OLD in line:
+                    print("  was:", line, flush=True)
+            for tail, new in (("#privacy", _), ("#support", support), ("", root)):
+                t = t.replace(OLD + tail, new)
+            attrs[k] = t
+            print("  now:", [x for x in t.splitlines() if "mnapp" in x], flush=True)
     r = patch(f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {"type": "appStoreVersionLocalizations",
-              "id": loc["id"], "attributes": {"supportUrl": support, "marketingUrl": root}}})
+              "id": loc["id"], "attributes": attrs}})
     n = (r or {}).get("data", {}).get("attributes", {})
     print("store", a["locale"], n.get("supportUrl"), n.get("marketingUrl"),
-          "| OLD LINK IN TEXT" if "claude.ai" in ((a.get("description") or "") + (a.get("promotionalText") or "")) else "", flush=True)
+          "| OLD LINK IN TEXT" if "claude.ai" in ((n.get("description") or "") + (n.get("promotionalText") or "")) else "", flush=True)
 infos = pages(f"/v1/apps/{AID}/appInfos")
 for i in infos:
     print("info", i["attributes"].get("appStoreState"), i["attributes"].get("state"), flush=True)
