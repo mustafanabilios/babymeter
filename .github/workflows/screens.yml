@@ -99,6 +99,8 @@ jobs:
               shoot iphone "warmup-$lang" 40 -BMDemo today $L
               shoot iphone "$lang-foods" 14 -BMDemo today -BMDemoScreen foods $L
               shoot iphone "$lang-foodlist" 14 -BMDemo today -BMDemoScreen foodlist $L
+              shoot iphone "$lang-foodallergens" 14 -BMDemo today -BMDemoScreen foodallergens $L
+              shoot iphone "$lang-foodreaction" 14 -BMDemo today -BMDemoScreen foodreaction $L
               shoot iphone "$lang-foodsend" 14 -BMDemo today -BMDemoScreen foods -BMScrollEnd $L
               shoot iphone "$lang-food" 16 -BMDemo today -BMDemoScreen food $L
               shoot iphone "$lang-today" 14 -BMDemo today $L
@@ -193,4 +195,4 @@ jobs:
           git add -A
           git commit -q -m "Simulator screenshots [skip ci]"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screens-out
-# 1798724692
+# 1798726445
